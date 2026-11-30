@@ -91,6 +91,18 @@ CREATE TABLE IF NOT EXISTS alertas(id INTEGER PRIMARY KEY AUTOINCREMENT, project
 -- Cada cambio de estado de una alerta: quién, cuándo, de qué estado a cuál y por qué (también los automáticos)
 CREATE TABLE IF NOT EXISTS alertas_historial(id INTEGER PRIMARY KEY AUTOINCREMENT, alerta_id INTEGER NOT NULL REFERENCES alertas(id),
   estado_anterior TEXT, estado_nuevo TEXT NOT NULL, motivo TEXT, usuario TEXT, fecha TEXT DEFAULT CURRENT_TIMESTAMP);
+-- Contratación de cada obra desde fuentes OFICIALES (src/contratacion.py): una fila por obra y procedimiento.
+-- revision: 'Propuesto' (cargado, sin revisar) o 'Verificado' (una persona lo revisó); solo lo verificado genera alertas K-xx.
+CREATE TABLE IF NOT EXISTS contrataciones(id INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL, fuente TEXT,
+  numero TEXT NOT NULL, codigo_obra TEXT, contratista TEXT, ofertas INTEGER, monto_adjudicado REAL, moneda TEXT,
+  monto_obra_usd REAL, monto_presupuestado REAL, moneda_presupuesto TEXT, procesos_fracasados INTEGER DEFAULT 0,
+  fecha_adjudicacion TEXT, fecha_inicio TEXT, plazo_dias INTEGER, fecha_fin_prevista TEXT, fecha_entrega TEXT,
+  estado_oficial TEXT, notas TEXT, fuentes TEXT, metodo TEXT, revision TEXT DEFAULT 'Propuesto', cargado_por TEXT,
+  cargado TEXT DEFAULT CURRENT_TIMESTAMP, revisado_por TEXT, revisado TEXT, UNIQUE(project_id, numero));
+-- Cada cambio de un dato de contratación (valor anterior y nuevo, de dónde vino y quién lo cargó): base de la alerta de
+-- "fecha de fin que se corre" (fase 2, con las copias semanales de E-Reporting)
+CREATE TABLE IF NOT EXISTS contrataciones_cambios(id INTEGER PRIMARY KEY AUTOINCREMENT, contratacion_id INTEGER NOT NULL,
+  campo TEXT, antes TEXT, despues TEXT, metodo TEXT, usuario TEXT, fecha TEXT DEFAULT CURRENT_TIMESTAMP);
 -- Historial de cambios de estado de las obras (quién, cuándo y por qué)
 CREATE TABLE IF NOT EXISTS proyectos_historial(id INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL, estado_anterior TEXT,
   estado_nuevo TEXT NOT NULL, motivo TEXT, usuario TEXT, fecha TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -146,10 +158,25 @@ CREATE INDEX IF NOT EXISTS ix_cambios_contr ON contratista_cambios(project_id);
 """
 _listo = False  # True después de preparar la base en la primera conexión del proceso
 
+# Contador de escrituras de ESTE proceso: sube cada vez que una conexión confirma cambios. tablero.calculos lo usa
+# (junto con la fecha de modificación del archivo de la base, que cubre lo que escriben otros procesos como el ETL)
+# para saber si sus cálculos guardados en caché siguen valiendo.
+escrituras = 0
+
+class _Conexion(sqlite3.Connection):
+    """Conexión normal de sqlite3 que avisa (contador `escrituras`) cuando confirma cambios."""
+    def _contar(self):
+        global escrituras
+        if self.total_changes: escrituras += 1
+    def commit(self):
+        super().commit(); self._contar()
+    def __exit__(self, *e):
+        r = super().__exit__(*e); self._contar(); return r
+
 def _c():
     """Abre una conexión. La primera vez en el proceso también crea/migra la base y los datos iniciales."""
     global _listo
-    c = sqlite3.connect(DB_PATH); c.execute("PRAGMA foreign_keys=ON")
+    c = sqlite3.connect(DB_PATH, factory=_Conexion); c.execute("PRAGMA foreign_keys=ON")
     if not _listo:
         c.executescript(_ESQUEMA)
         # --- migraciones de bases creadas con versiones anteriores (idempotentes: se pueden ejecutar siempre) ---

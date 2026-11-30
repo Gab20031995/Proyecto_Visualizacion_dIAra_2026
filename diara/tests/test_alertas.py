@@ -117,7 +117,7 @@ def diario_real(dias, inicio="2026-03-02"):
     2026-03-02 es lunes."""
     fechas = pd.date_range(inicio, periods=len(dias), freq="D")
     base = dict(hay_registro=1, apto_trabajo=1, maquinaria_operando=np.nan, confianza_min=np.nan, tiempo_muerto_h=np.nan,
-                personas_max=3, cambio_mediana=9.0)
+                personas_max=3, cambio_mediana=9.0, lluvia_mm=0.0)
     return pd.DataFrame([base | d | {"fecha": f} for d, f in zip(dias, fechas)])
 
 
@@ -166,6 +166,44 @@ def test_a05_feriados_no_cuentan_como_dias_habiles():
 def test_a05_no_aplica_a_registros_sin_indice_de_cambio():
     # Datos sintéticos (sin columna cambio_mediana): la inactividad la cubre A-01 con la maquinaria
     assert a05(diario([dict(personas_max=0)] * 6)) == []
+
+
+# ---------- Actividad observada (metrics.actividad, ítem VIS-01) ----------
+def estados(d):
+    return [x["estado"] for x in metrics.actividad(d, hoy=date(2026, 3, 31))["serie"]]
+
+
+def test_actividad_clasifica_cada_dia():
+    # lun 02 con gente · mar 03 quieto · mié 04 lluvia sin actividad · jue 05 sin índice de cambio · vie 06 sin fotos aptas
+    d = diario_real([CON_GENTE, QUIETO, LLUVIOSO, SIN_CAMBIO, dict(hay_registro=0, personas_max=0)])
+    assert estados(d) == ["activo", "quieto", "no_apto", "sin_evidencia", "sin_fotos"]
+
+
+def test_lo_observado_manda_sobre_la_lluvia_y_el_domingo():
+    # Limoncito: la mayoría de los días con lluvia tuvieron obreros a la vista. Un día con actividad es "activo" aunque
+    # llueva o sea domingo; la lluvia y el domingo solo justifican los días SIN actividad.
+    d = diario_real([dict(CON_GENTE, apto_trabajo=0), QUIETO], inicio="2026-03-08")   # dom 08 lluvioso con gente, lun 09
+    assert estados(d) == ["activo", "quieto"]
+    assert estados(diario_real([QUIETO], inicio="2026-03-08")) == ["no_habil"]            # domingo sin actividad
+
+
+def test_actividad_cuenta_dias_y_no_inventa_un_porcentaje():
+    a = metrics.actividad(diario_real([CON_GENTE, QUIETO, QUIETO, SIN_CAMBIO]), hoy=date(2026, 3, 6))
+    assert (a["dias_activos"], a["dias_quietos"], a["dias_sin_evidencia"], a["dias_habiles"]) == (1, 2, 1, 4)
+    assert a["pct_activos"] == 33              # 1 de 3 días que se pueden juzgar (el "sin evidencia" no cuenta)
+    solo_sin_evidencia = metrics.actividad(diario_real([SIN_CAMBIO] * 3), hoy=date(2026, 3, 6))
+    assert solo_sin_evidencia["pct_activos"] is None and "no se pudo determinar" in solo_sin_evidencia["texto"]
+
+
+def test_actividad_informa_la_antiguedad_de_los_datos():
+    a = metrics.actividad(diario_real([CON_GENTE] * 5), hoy=date(2026, 3, 30))     # último dato: vie 06/03
+    assert a["datos_al"] == "2026-03-06" and a["antiguedad_dias"] == 24 and "24 días de antigüedad" in a["texto"]
+
+
+def test_actividad_con_datos_sinteticos_sin_indice_de_cambio():
+    # Obras de ejemplo: sin columna cambio_mediana. Con personas es "activo"; sin personas no se puede concluir
+    d = diario([dict(personas_max=4), dict(personas_max=0)]).assign(lluvia_mm=0.0)   # dom 01 y lun 02/03
+    assert [x["estado"] for x in metrics.actividad(d, hoy=date(2026, 3, 3))["serie"]] == ["activo", "sin_evidencia"]
 
 
 # ---------- Indicadores (metrics.kpis y metrics.estado_texto) ----------

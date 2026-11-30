@@ -104,6 +104,83 @@ def _grafico_avance(serie, ancho=ANCHO, alto=150):
     d.add(Rect(x0 + 110, y1 - 12, 8, 3, fillColor=AMBAR, strokeColor=None)); d.add(String(x0 + 121, y1 - 13, "Observado (IA)", fontSize=7, fontName="Helvetica", fillColor=GRIS))
     return d
 
+def _grafico_portada(proyectos, umbral):
+    """VIS-06: una fila por obra (mismo orden que el resumen ejecutivo) y dos paneles con base común:
+    izquierda, días desde la última foto (línea punteada = umbral de datos vigentes); derecha, alertas activas
+    (rojo = altas, ámbar = resto). Barras y no tabla: la comparación entre obras se ve sin memorizar cifras."""
+    n = len(proyectos)
+    if not n: return None
+    fila, et, sep, arriba = 16, 4.2 * cm, 0.6 * cm, 16
+    ancho_p = (ANCHO - et - sep) / 2; barra = ancho_p - 1.1 * cm   # barra: deja lugar a la etiqueta del valor
+    d = Drawing(ANCHO, arriba + n * fila + 14)
+    dias = [p["datos_dias"] for p in proyectos]
+    maxd = max([umbral * 2] + [x for x in dias if x is not None]); maxa = max([5] + [p["avisos"]["total"] for p in proyectos])
+    y0 = arriba + n * fila   # Drawing: el origen está ABAJO
+    x1, x2 = et, et + ancho_p + sep
+    d.add(String(x1, y0 + 4, "Días desde la última foto", fontSize=7.5, fontName="Helvetica-Bold", fillColor=GRIS))
+    d.add(String(x2, y0 + 4, "Alertas activas (rojo: gravedad alta)", fontSize=7.5, fontName="Helvetica-Bold", fillColor=GRIS))
+    for i, p in enumerate(proyectos):
+        y = y0 - (i + 1) * fila + 3
+        nom = p["nombre"] if len(p["nombre"]) <= 30 else p["nombre"][:29] + "..."
+        d.add(String(0, y + 2, limpio(nom), fontSize=8, fontName="Helvetica", fillColor=TEXTO))
+        dd = p["datos_dias"]
+        if dd is None:
+            d.add(String(x1, y + 2, "sin fotos", fontSize=7.5, fontName="Helvetica", fillColor=ROJO))
+        else:
+            w = max(1, barra * dd / maxd)
+            d.add(Rect(x1, y, w, 9, fillColor=ROJO if dd > umbral else VERDE, strokeColor=None))
+            d.add(String(x1 + w + 3, y + 2, f"{dd} d", fontSize=7.5, fontName="Helvetica", fillColor=TEXTO))
+        v = p["avisos"]; wa = barra * v["altas"] / maxa; wr = barra * (v["total"] - v["altas"]) / maxa
+        if wa: d.add(Rect(x2, y, wa, 9, fillColor=ROJO, strokeColor=None))
+        if wr: d.add(Rect(x2 + wa, y, wr, 9, fillColor=AMBAR, strokeColor=None))
+        d.add(String(x2 + wa + wr + 3, y + 2, str(v["total"]), fontSize=7.5, fontName="Helvetica", fillColor=TEXTO))
+    # ejes y umbral
+    d.add(Line(x1, y0 - n * fila, x1, y0, strokeColor=BORDE, strokeWidth=0.6)); d.add(Line(x2, y0 - n * fila, x2, y0, strokeColor=BORDE, strokeWidth=0.6))
+    xu = x1 + barra * umbral / maxd
+    d.add(Line(xu, y0 - n * fila, xu, y0, strokeColor=TEXTO, strokeWidth=0.6, strokeDashArray=[2, 2]))
+    d.add(String(xu + 2, y0 - n * fila - 9, f"{umbral} d", fontSize=7, fontName="Helvetica", fillColor=GRIS))
+    return d
+
+def titulo_actividad(a):
+    """Hallazgo de la actividad observada (mismo criterio que el panel: proyecto.html, tituloActividad)."""
+    if not a["dias_habiles"]: return f"Sin días hábiles con fotos aptas en los últimos {a['ventana']} días del registro"
+    t = (f"{a['dias_quietos']} días hábiles sin actividad visible de {a['dias_habiles']}" if a["dias_quietos"] >= 3
+         else f"Actividad visible en {a['dias_activos']} de {a['dias_habiles']} días hábiles")
+    if a["antiguedad_dias"] > 3:
+        f = a["datos_al"]; return t + f", hasta el {f[8:10]}/{f[5:7]}/{f[:4]} (hace {a['antiguedad_dias']} días)"
+    return t + f" en los últimos {a['ventana']} días"
+
+def _grafico_actividad(a, dias=30, alto=95):
+    """Actividad de los últimos `dias` del registro, una columna por día (como el gráfico del panel, en compacto):
+    barra verde = personas detectadas (día con actividad visible); franja roja = día hábil sin actividad visible;
+    franja gris = sin evidencia; fondo celeste = no apto por lluvia; fondo gris = domingo/feriado o sin fotos aptas."""
+    S = a["serie"][-dias:]
+    d = Drawing(ANCHO, alto + 26)
+    if not S: return d
+    x0, x1, y0, y1 = 26, ANCHO - 4, 16, alto
+    bw = (x1 - x0) / len(S); maxP = max([4] + [r["personas"] for r in S])
+    Y = lambda v: y0 + (y1 - y0 - 10) * v / maxP
+    fondo = {"no_apto": colors.HexColor("#d6e6f7"), "no_habil": FONDO, "sin_fotos": FONDO}
+    for i, r in enumerate(S):
+        x = x0 + i * bw; w = max(bw - 1, 1); e = r["estado"]
+        if e in fondo: d.add(Rect(x, y0, w, y1 - y0, fillColor=fondo[e], strokeColor=None))
+        if e == "activo": d.add(Rect(x, y0, w, max(Y(r["personas"]) - y0, 1.5), fillColor=VERDE, strokeColor=None))
+        elif e == "quieto": d.add(Rect(x, y0, w, 4, fillColor=ROJO, strokeColor=None))
+        elif e == "sin_evidencia": d.add(Rect(x, y0, w, 4, fillColor=GRIS, strokeColor=None))
+    d.add(Line(x0, y0, x1, y0, strokeColor=BORDE, strokeWidth=0.6))
+    d.add(String(0, Y(maxP) - 3, str(maxP), fontSize=7, fontName="Helvetica", fillColor=GRIS))
+    d.add(String(0, y0 - 2, "0", fontSize=7, fontName="Helvetica", fillColor=GRIS))
+    f0, f1 = S[0]["f"], S[-1]["f"]
+    d.add(String(x0, 4, f"{f0[8:10]}/{f0[5:7]}", fontSize=7, fontName="Helvetica", fillColor=GRIS))
+    d.add(String(x1 - 22, 4, f"{f1[8:10]}/{f1[5:7]}", fontSize=7, fontName="Helvetica", fillColor=GRIS))
+    # leyenda en una línea, arriba
+    ly = alto + 14; lx = x0
+    for color, texto in ((VERDE, "Personas detectadas"), (ROJO, "Sin actividad visible"), (GRIS, "Sin evidencia"),
+                         (colors.HexColor("#d6e6f7"), "No apto por lluvia"), (FONDO, "Sin fotos / no hábil")):
+        d.add(Rect(lx, ly, 7, 7, fillColor=color, strokeColor=BORDE, strokeWidth=0.3)); d.add(String(lx + 10, ly + 1, texto, fontSize=7, fontName="Helvetica", fillColor=GRIS))
+        lx += 12 + len(texto) * 3.6
+    return d
+
 def _color_estado(estado):
     """Color según el texto del estado (metrics.estado_texto)."""
     e = estado or ""
@@ -145,24 +222,42 @@ def _portada(r):
     """Primera página: identificación, indicadores de todos los proyectos, resumen ejecutivo y pendientes."""
     e = [Spacer(1, 4)] + _encabezado_institucional(r.get("plantilla") or {}) + [P(r["titulo"], "titulo"),
          P(f"Período: {r['periodo_txt']}  |  Emitido: {r['emitido_txt']}", "sub"),
-         P(f"Para: {r['usuario']['nombre']} ({r['usuario']['correo']})", "sub"), Spacer(1, 12)]
+         P(f"Para: {r['usuario']['nombre']} ({r['usuario']['correo']})", "sub"), Spacer(1, 10)]
+    # Titular: lo que pasó en el período (reporteria.titular). Va antes que cualquier número.
+    e += [Paragraph(t(x), ParagraphStyle("tit", parent=E["n"], fontSize=11, leading=15, spaceAfter=3)) for x in r.get("titular", [])]
+    e.append(Spacer(1, 8))
     T = r["totales"]
-    e.append(_kpis([("Proyectos", T["proyectos"], None), ("Atrasados", T["atrasados"], ROJO if T["atrasados"] else VERDE),
-                    ("Alertas de gravedad alta", T["alertas_altas"], ROJO if T["alertas_altas"] else VERDE),
-                    ("Cámaras con alertas", T["camaras_con_alertas"], ROJO if T["camaras_con_alertas"] else VERDE),
-                    ("Observaciones abiertas", T["obs_abiertas"], None), ("Aportes por revisar", T["aportes_pendientes"], AMBAR if T["aportes_pendientes"] else VERDE)]))
+    # Verde solo si el cero es creíble: con obras sin datos recientes, "0 alertas" no significa "todo bien" (Cairo, P9)
+    fresco = not T["sin_datos_recientes"]
+    ok = lambda v, mal=ROJO: mal if v else (VERDE if fresco else None)
+    items = [("Proyectos", T["proyectos"], None), ("Sin datos recientes", T["sin_datos_recientes"], ROJO if T["sin_datos_recientes"] else VERDE)]
+    if T["atrasados"] is not None: items.append(("Atrasados", T["atrasados"], ok(T["atrasados"])))   # None: ninguna obra mide avance
+    items += [("Alertas de gravedad alta", T["alertas_altas"], ok(T["alertas_altas"])), ("Alertas vencidas", T["alertas_vencidas"], ok(T["alertas_vencidas"])),
+              ("Cámaras con alertas", T["camaras_con_alertas"], ok(T["camaras_con_alertas"])),
+              ("Observaciones abiertas", T["obs_abiertas"], None), ("Aportes por revisar", T["aportes_pendientes"], AMBAR if T["aportes_pendientes"] else None)]
+    e.append(_kpis(items))
+    g = _grafico_portada(r["proyectos"], r.get("vigencia_dias", 3))
+    if g: e += [P("Cómo están sus obras", "h2"), g]   # VIS-06: comparación visual antes de la tabla
     e.append(P("Resumen ejecutivo", "h2"))
-    filas = [["Proyecto", "Estado", "Previsto", "Observado", "Brecha", "Alertas", "Cámara", "Obs. abiertas", "Aportes por revisar"]]
+    filas = [["Proyecto", "Estado", "Avance prev. / obs.", "Último dato", "Alertas", "Cámara", "Obs. abiertas", "Aportes por revisar"]]
     for p in r["proyectos"]:
-        k = p["kpis"]  # None si la obra no tiene registro de la IA: se muestran guiones
+        k = p["kpis"]; v = p["avisos"]
+        avance = f"{k['previsto']}% / {k['observado']}%" if k and k["observado"] is not None else "Sin medir"
+        dd = p["datos_dias"]
+        ultimo = Paragraph("Sin fotos" if dd is None else f"<font color='{_hex(GRIS if p['datos_vigentes'] else ROJO)}'>{'hoy' if dd == 0 else f'hace {dd} d'}</font>", E["cel"])
         filas.append([Paragraph(f"<b>{t(p['nombre'])}</b><br/><font color='#5b6b7a' size='7'>{t(p['ubicacion'])} - {t(p['institucion'])}</font>", E["cel"]),
-                      _estado(p), _v(k, "previsto", "%"), _v(k, "observado", "%"), _v(k, "brecha", " pts"),
-                      f"{p['n_alertas']} ({p['n_altas']} altas)" if k else "-", _celda_camara(p["camara"]), p["obs_abiertas"], p["aportes_pendientes"]])
-    # Anchos medidos para que ningún encabezado se corte a mitad de palabra ("Observado" necesita ~1.9 cm)
-    e.append(_tabla(filas, [3.3 * cm, 1.85 * cm, 1.7 * cm, 1.9 * cm, 1.45 * cm, 1.85 * cm, 1.75 * cm, 1.65 * cm, ANCHO - 15.45 * cm]))
+                      _estado(p), avance, ultimo,
+                      Paragraph(f"{v['total']}" + (f" <font color='{_hex(ROJO)}'>({v['altas']} alta{'s' if v['altas'] > 1 else ''})</font>" if v["altas"] else ""), E["cel"]),
+                      _celda_camara(p["camara"]), p["obs_abiertas"], p["aportes_pendientes"]])
+    # Anchos medidos para que ningún encabezado se corte a mitad de palabra
+    e.append(_tabla(filas, [3.6 * cm, 2.0 * cm, 2.3 * cm, 1.9 * cm, 1.9 * cm, 1.8 * cm, 1.7 * cm, ANCHO - 15.2 * cm]))
     e.append(P("Requiere atención", "h2"))
-    e += [P(f"- {x}") for x in r["atencion"]] or [P("Sin asuntos pendientes en el período.")]
+    e += [P(f"- {x}") for x in r["atencion"]] or [P("Sin asuntos pendientes.")]
     e += [Spacer(1, 10), P("Cómo leer este reporte: el avance observado es una estimación de la IA a partir de las imágenes de la cámara; "
+                           "en las obras donde todavía no se mide (la IA cuenta personas y vehículos, pero medir el avance requiere un modelo "
+                           "entrenado con fotos de cada obra) se informa la actividad que registra la cámara. "
+                           "Si el último dato de una obra tiene más de " + str(r.get("vigencia_dias", 3)) + " días, sus indicadores describen ese "
+                           "momento y no el período: se muestran en gris. "
                            "una alerta indica necesidad de revisión, no prueba de incumplimiento. Las alertas de cámara (S-xx) indican que la "
                            "evidencia se está perdiendo o cambió (cámara caída, poca cobertura, cambio de encuadre), no que la obra esté "
                            "atrasada. Cada alerta muestra su estado de gestión (Abierta, En revisión, Justificación solicitada, Confirmada); "
@@ -174,47 +269,83 @@ def _proyecto(p):
     """Sección de un proyecto (p: dict de reporteria.datos_proyecto). Siempre empieza en página nueva."""
     e = [PageBreak(), P(p["nombre"], "h1"),
          Paragraph(f"<font color='{_hex(_color_estado(p['estado']))}'><b>{t(p['estado'])}</b></font>"
-                   f"<font color='#5b6b7a'>  |  {t(p['id'])} - {t(p['ubicacion'])}</font>", E["n"]), Spacer(1, 6)]
-    # Ficha en 4 columnas: (etiqueta, valor, etiqueta, valor)
+                   f"<font color='#5b6b7a'>  |  {t(p['id'])} - {t(p['ubicacion'])}</font>", E["n"])]
+    viejo = not p["datos_vigentes"]
+    if viejo:   # la antigüedad del dato va en primer plano: todo lo que sigue describe ese momento
+        e.append(Paragraph(f"<font color='{_hex(ROJO)}'><b>" + (t("No se ha recibido ninguna foto de la cámara.") if p["datos_dias"] is None else
+                           t(f"Último dato de hace {p['datos_dias']} días ({p['camara']['ultima_foto'][:10]}): los indicadores describen ese momento, no el período.")) +
+                           "</b></font>", E["n"]))
+    e.append(Spacer(1, 6))
+    # Ficha (izquierda) y última imagen de la cámara (derecha) en la misma fila: antes la foto saltaba sola a otra página
     f = p["ficha"]
     pares = [("Institución", f.get("institucion")), ("Contratista", f.get("contratista")), ("N.º contratación", f.get("contratacion")),
-             ("Monto", f.get("monto")), ("Cronograma", f.get("cronograma")), ("Plazo", f.get("plazo")),
-             ("Cámara", f.get("camara")), ("Coordenadas", f.get("coordenadas"))]
-    filas = [[Paragraph(f"<b>{t(a)}</b>", E["cel"]), b or "-", Paragraph(f"<b>{t(c)}</b>", E["cel"]), d or "-"]
-             for (a, b), (c, d) in zip(pares[::2], pares[1::2])]
-    e.append(_tabla(filas, [2.8 * cm, ANCHO / 2 - 2.8 * cm, 2.8 * cm, ANCHO / 2 - 2.8 * cm], cabecera=False))
+             ("Monto", f.get("monto")), ("Plazo", f.get("plazo")), ("Entrega", f.get("entrega")), ("Fuente", f.get("fuente")),
+             ("Cronograma", f.get("cronograma")), ("Cámara", f.get("camara")), ("Coordenadas", f.get("coordenadas"))]
+    pares = [x for x in pares if x[1] or x[0] in ("Contratista", "N.º contratación", "Monto", "Plazo")]   # entrega y fuente solo si existen
+    a_ficha = ANCHO - 6.6 * cm if p["imagen"] else ANCHO
+    ficha = _tabla([[Paragraph(f"<b>{t(a)}</b>", E["cel"]), b or "-"] for a, b in pares], [2.7 * cm, a_ficha - 2.7 * cm], cabecera=False)
+    foto = None
+    if p["imagen"]:
+        try: foto = [Image(p["imagen"]["ruta"], width=6.2 * cm, height=6.2 * cm * 400 / 640), Paragraph(t(p["imagen"]["pie"]), E["mu"])]
+        except Exception: foto = [P("No se pudo incluir la última imagen de la cámara.", "mu")]
+    if foto:
+        fila = Table([[ficha, foto]], colWidths=[a_ficha, 6.6 * cm])
+        fila.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (0, 0), 8),
+                                  ("RIGHTPADDING", (1, 0), (1, 0), 0)]))
+        e.append(fila)
+    else:
+        e.append(ficha)
     k = p["kpis"]
+    gris = lambda c: GRIS if viejo else c   # con datos viejos, ningún indicador de la obra se pinta como "bien" ni "mal"
     if k:  # bloques que dependen del registro diario de la IA
         b = k["brecha"]
-        e += [Spacer(1, 8), _kpis([("Avance previsto", _v(k, "previsto", "%"), None), ("Avance observado (IA)", _v(k, "observado", "%"), None),
-                                   ("Brecha", _v(k, "brecha", " pts"), None if b is None else ROJO if b <= -10 else VERDE if b > -3 else AMBAR),
-                                   ("Productividad semanal", f"{k['productividad']}%", ROJO if k["productividad"] < 50 else None),
-                                   ("Alertas activas", p["n_alertas"], ROJO if p["n_altas"] else None)]),
-              P(f"Datos de cámara al {p['datos_al']}. {p['texto_estado']}", "mu"),
-              *([P("Avance previsto vs. observado", "h2"), _grafico_avance(p["serie"])] if k["avance_medido"] else [])]
+        if k["avance_medido"]:
+            fila = _kpis([("Avance previsto", _v(k, "previsto", "%"), None), ("Avance observado (IA)", _v(k, "observado", "%"), None),
+                          ("Brecha", _v(k, "brecha", " pts"), gris(None if b is None else ROJO if b <= -10 else VERDE if b > -3 else AMBAR)),
+                          ("Productividad semanal", f"{k['productividad']}%", ROJO if k["productividad"] < 50 else None),
+                          ("Alertas activas", p["n_alertas"], ROJO if p["n_altas"] else None)])
+            texto = f"Datos de cámara al {p['datos_al']}. {p['texto_estado']}"
+        else:   # avance sin medición: lo que la cámara SÍ mide (metrics.actividad, ítem VIS-01); conteos, no porcentajes
+            a = p["actividad"]
+            fila = _kpis([("Días con actividad visible", f"{a['dias_activos']} de {a['dias_habiles']}", gris(None)),
+                          ("Días sin actividad visible", a["dias_quietos"], gris(ROJO if a["dias_quietos"] >= 3 else None)),
+                          ("Días sin evidencia", a["dias_sin_evidencia"], gris(None)),
+                          ("Personas por día (7 d)", "-" if a["personas_7d"] is None else a["personas_7d"], gris(None)),
+                          ("Alertas de la obra", p["n_alertas"], ROJO if p["n_altas"] else None)])
+            texto = a["texto"]
+        if k["avance_medido"]:   # título = hallazgo (Cairo P2)
+            graf = [P(f"Brecha de {k['brecha']} pts al {p['datos_al']}", "h2"), P("Avance previsto (cronograma) frente al observado por la IA", "mu"), _grafico_avance(p["serie"])]
+        else:
+            graf = [P(titulo_actividad(a), "h2"), P("Actividad observada por la cámara, últimos 30 días del registro", "mu"), _grafico_actividad(a)]
+        e += [Spacer(1, 8), fila, P(texto, "mu"), *graf]
         e += [P("Resumen de la IA", "h2")] + [P(f"- {x}") for x in p["resumen_ia"]]
-        e.append(P("Alertas activas", "h2"))
-        e.append(_tabla_alertas(p["alertas"]) if p["alertas"] else P("Sin alertas activas."))
     else:
         e += [Spacer(1, 6), P("Esta obra aún no tiene registro diario de la IA (avance y recursos detectados).", "mu")]
+    # Alertas de la obra (A, C y K; las de contratación existen también sin registro diario)
+    e.append(P("Alertas de la obra", "h2"))
+    e.append(_tabla_alertas(p["alertas"]) if p["alertas"] else P("Sin alertas activas."))
     e += _camara(p["camara"])
-    c = p["clima"]
-    e += [P(f"Clima del período ({c['dias']} días con registro)", "h2"), P(c["resumen"])]
-    if c["filas"]:
-        e.append(_tabla([["Fecha", "Lluvia", "Origen", "Confianza", "Máx / Mín", "Día apto"]] + c["filas"],
-                        [2.3 * cm, 1.6 * cm, 4.3 * cm, 2.0 * cm, 2.4 * cm, ANCHO - 12.6 * cm]))
-    e.append(P("Observaciones del auditor", "h2"))
-    e.append(_tabla([["Fecha", "Estado", "Observación", "Autor"]] + [[o["fecha"], o["estado"], o["texto"], o["autor"]] for o in p["observaciones"]],
-                    [2.0 * cm, 3.0 * cm, ANCHO - 9.2 * cm, 4.2 * cm]) if p["observaciones"] else P("Sin observaciones registradas en el período ni abiertas."))
-    e.append(P("Aportes ciudadanos del período", "h2"))
-    e.append(_tabla([["Fecha", "Tipo", "Aporte", "Estado"]] + [[a["fecha"], a["tipo"], a["texto"], a["estado"]] for a in p["aportes"]],
-                    [2.0 * cm, 2.6 * cm, ANCHO - 7.0 * cm, 2.4 * cm]) if p["aportes"] else P("No se recibieron aportes en el período."))
-    if p["imagen"]:
-        try:
-            img = Image(p["imagen"]["ruta"], width=ANCHO * 0.62, height=ANCHO * 0.62 * 400 / 640)  # proporción 16:10 de las capturas
-            e.append(KeepTogether([P("Última imagen de la cámara", "h2"), img, P(p["imagen"]["pie"], "mu")]))  # título e imagen en la misma página
-        except Exception:
-            e.append(P("No se pudo incluir la última imagen de la cámara.", "mu"))
+    # Clima, observaciones y aportes: las secciones sin contenido se resumen en UNA línea (Cairo, P6: no gastar
+    # espacio en "sin datos"; antes ocupaban media página por obra)
+    c, vacias = p["clima"], []
+    if c["dias"]:
+        e += [P(f"Clima del período ({c['dias']} días con registro)", "h2"), P(c["resumen"])]
+        if c["filas"]:
+            e.append(_tabla([["Fecha", "Lluvia", "Origen", "Confianza", "Máx / Mín", "Día apto"]] + c["filas"],
+                            [2.3 * cm, 1.6 * cm, 4.3 * cm, 2.0 * cm, 2.4 * cm, ANCHO - 12.6 * cm]))
+    else: vacias.append("registro de clima")
+    if p["observaciones"]:
+        e.append(P("Observaciones del auditor", "h2"))
+        e.append(_tabla([["Fecha", "Estado", "Observación", "Autor"]] + [[o["fecha"], o["estado"], o["texto"], o["autor"]] for o in p["observaciones"]],
+                        [2.0 * cm, 3.0 * cm, ANCHO - 9.2 * cm, 4.2 * cm]))
+    else: vacias.append("observaciones del auditor")
+    if p["aportes"]:
+        e.append(P("Aportes ciudadanos del período", "h2"))
+        e.append(_tabla([["Fecha", "Tipo", "Aporte", "Estado"]] + [[a["fecha"], a["tipo"], a["texto"], a["estado"]] for a in p["aportes"]],
+                        [2.0 * cm, 2.6 * cm, ANCHO - 7.0 * cm, 2.4 * cm]))
+    else: vacias.append("aportes ciudadanos")
+    if vacias:
+        e += [Spacer(1, 8), P("En el período no hubo " + (", ".join(vacias[:-1]) + " ni " + vacias[-1] if len(vacias) > 1 else vacias[0]) + ".", "mu")]
     return e
 
 def _estado_alerta(a):
@@ -228,7 +359,7 @@ def _tabla_alertas(alertas):
     """Tabla de alertas (de la obra o de la cámara) con su estado de gestión. Las descartadas ya no llegan aquí."""
     return _tabla([["Código", "Gravedad", "Período", "Estado", "Descripción"]] +
                   [[a["codigo"], a["gravedad"], a["periodo"], _estado_alerta(a), a["descripcion"]] for a in alertas],
-                  [1.4 * cm, 1.7 * cm, 2.5 * cm, 2.4 * cm, ANCHO - 8.0 * cm])
+                  [1.4 * cm, 2.05 * cm, 2.3 * cm, 2.4 * cm, ANCHO - 8.15 * cm])
 
 def _celda_camara(c):
     """Celda "Cámara" del resumen ejecutivo: códigos de las alertas S-xx (en rojo si hay una alta) o "OK"."""

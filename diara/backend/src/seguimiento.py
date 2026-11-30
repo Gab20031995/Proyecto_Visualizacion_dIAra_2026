@@ -29,7 +29,7 @@ def _plazo(p, hoy):
 
 def obra(p, hoy):
     """Fila de seguimiento de una obra."""
-    t = tablero.tarjeta(p)
+    calc = tablero.calculos(p); t = tablero.tarjeta(p, calc)
     plazo_pct, dias_restantes = _plazo(p, hoy)
     x = dict(id=p["id"], nombre=p["nombre"], institucion=p["institucion"], ubicacion=p["ubicacion"], estado_obra=p["estado"],
              datos=p["datos"], plazo_pct=plazo_pct, dias_restantes=dias_restantes, obs_abiertas=t.get("obs_abiertas", 0),
@@ -41,7 +41,7 @@ def obra(p, hoy):
              dias_sin_fotos=t["camara"]["dias_sin_fotos"], cobertura_7d=t["camara"]["cobertura_7d"])
     cz = None
     if p["datos"]:
-        r = metrics.resumen_obra(p["id"]); k = r["kpis"]; d = r["d"]; cz = r["cruce"]
+        r = calc["r"]; k = r["kpis"]; d = r["d"]; cz = r["cruce"]   # mismo cálculo que la tarjeta (tablero.calculos)
         b = [round(o - v, 1) for o, v in zip(d.avance_observado, d.avance_previsto)] if k["avance_medido"] else []  # sin medición: sin tendencia
         x.update(previsto=k["previsto"], observado=k["observado"], brecha=k["brecha"], productividad=k["productividad"],
                  tendencia_7d=round(b[-1] - b[-8], 1) if len(b) >= 8 and b[-1] == b[-1] and b[-8] == b[-8] else None,  # brecha hoy - hace 7 registros (x == x descarta NaN)
@@ -51,7 +51,12 @@ def obra(p, hoy):
                  dias_sin_datos=(hoy - date.fromisoformat(k["ultima_actualizacion"])).days)
     cz = cz or contratista.cruce(p)  # obra sin IA: igual se muestra lo que cargó la empresa
     x.update(reportado=cz["reportado"], pct_financiero=cz["pct_financiero"], dias_sin_bitacora=cz["dias_sin_bitacora"],
-             empresa_asignada=cz["asignado"])
+             empresa_asignada=cz["asignado"],
+             # VIS-05: mismo conteo y vigencia que el Home (tablero.py) y el gasto frente al plan a la misma fecha
+             avisos=t["avisos"], datos_vigentes=t["datos_vigentes"], datos_dias=t["datos_dias"], ejemplo=t["ejemplo"],
+             planificado_al_gasto=cz.get("planificado_al_gasto"), financiero_fecha=cz.get("financiero_fecha"),
+             # actividad observada (últimos 30 días del registro): el gráfico de Seguimiento cuando ninguna obra mide avance
+             dias_activos=(t.get("actividad") or {}).get("dias_activos"), dias_habiles=(t.get("actividad") or {}).get("dias_habiles"))
     reg = [c for c in clima.registro(p["id"], 30) if c["fecha"] >= (hoy - timedelta(days=7)).isoformat()]
     x["lluvia_7d"] = round(sum(c["lluvia_mm"] or 0 for c in reg), 1) if reg else None
     x["no_aptos_7d"] = sum(c["apto_trabajo"] == 0 for c in reg) if reg else None

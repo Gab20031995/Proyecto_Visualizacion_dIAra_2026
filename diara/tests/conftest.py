@@ -76,3 +76,4 @@ def contratista():
     uid = store.crear_usuario(correo, "Ingeniería de prueba", clave, rol="contratista", empresa="Constructora de prueba")
     store.asignar("P-001", [uid], rol="contratista")
     return correo, clave
+

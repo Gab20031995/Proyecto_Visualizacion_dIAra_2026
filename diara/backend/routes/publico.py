@@ -7,7 +7,8 @@ Regla de publicación: lo que la auditoría ESTÁ DETECTANDO no se publica (lo p
 que el auditor lo revise). Por eso /api/resumen solo entrega el avance general observado y su fecha; nunca el estado
 calculado (atrasada, con retraso...), la brecha, lo previsto, la serie para el gráfico, el texto de la IA ni las alertas.
 La foto de cada obra es la última, en su versión pública: sin los recuadros de detección de la IA (/publico/foto).
-El time-lapse (/api/timelapse) muestra solo las fotos del último día con registro, también en versión pública."""
+El time-lapse (/api/timelapse) muestra solo las fotos del último día con registro, también en versión pública.
+/api/galeria toma una muestra de esos mismos cuadros de cada obra (carrusel de la portada y fondo del ingreso)."""
 import io
 from fastapi import APIRouter, Form, UploadFile, File, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -21,9 +22,12 @@ router = APIRouter()
 def resumen():
     """Lista de obras para la portada: datos generales, estado administrativo (En ejecución, Suspendido...) y, si la
     obra tiene cámara, el avance general observado redondeado y su fecha. Nada del análisis de auditoría (ver arriba).
-    Claves cortas (n, u, i, e, d) porque así las espera landing.js."""
+    Claves cortas (n, u, i, e, d) porque así las espera landing.js.
+    Las obras de DEMOSTRACIÓN (datos sintéticos de make_data.py, proyectos.es_ejemplo) no se publican: la portada es
+    para la ciudadanía y solo muestra obras reales. Siguen visibles en el panel de la CGR."""
     obras = []
     for p in proyectos.listar():
+        if proyectos.es_ejemplo(p["id"]): continue
         x = dict(id=p["id"], n=p["nombre"], u=p["ubicacion"], i=p["institucion"], e=p["estado"])
         ruta, foto = imagenes.publica(p["id"])
         if ruta:  # ?v= cambia con cada foto nueva: el navegador no muestra una versión vieja guardada
@@ -52,6 +56,28 @@ def timelapse(pid: str):
     t = imagenes.timelapse(pid)
     if not t: raise HTTPException(404, "Sin fotos para el time-lapse")
     return dict(fecha=t["fecha"], fotos=[dict(hora=f["hora"], url=f"/publico/timelapse/{pid}/{f['archivo']}") for f in t["fotos"]])
+
+GALERIA_POR_OBRA = 6   # fotos por obra en /api/galeria (repartidas en el día del time-lapse)
+
+@router.get("/api/galeria")
+def galeria():
+    """Fotos para el carrusel de la portada y el fondo del ingreso: hasta GALERIA_POR_OBRA cuadros por obra real,
+    repartidos en la jornada, tomados del time-lapse público. No expone nada nuevo: son los mismos cuadros que ya sirve
+    /publico/timelapse (último día con fotos, versión pública: reducida y sin metadatos). El orden al azar lo pone
+    el navegador (assets/js/galeria.js). [{url, obra, lugar, fecha, hora}]"""
+    out = []
+    for p in proyectos.listar():
+        if proyectos.es_ejemplo(p["id"]): continue
+        t = imagenes.timelapse(p["id"])
+        if not t: continue
+        F = t["fotos"]
+        dia = [f for f in F if "07:00" <= f["hora"][:5] <= "16:59"]   # de día: las de madrugada o tarde salen oscuras
+        if len(dia) >= 3: F = dia
+        k = min(GALERIA_POR_OBRA, len(F))
+        elegidas = {round(i * (len(F) - 1) / max(k - 1, 1)) for i in range(k)}   # índices repartidos, sin repetir
+        out += [dict(url=f"/publico/timelapse/{p['id']}/{F[i]['archivo']}", obra=p["nombre"], lugar=p["ubicacion"],
+                     fecha=t["fecha"], hora=F[i]["hora"]) for i in sorted(elegidas)]
+    return out
 
 @router.get("/publico/timelapse/{pid}/{archivo}")
 def foto_timelapse(pid: str, archivo: str):

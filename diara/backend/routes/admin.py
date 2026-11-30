@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, Fil
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from config import ETL
-from src import store, proyectos, tablero, clima, reporteria, seguimiento, programador
+from src import store, proyectos, tablero, clima, reporteria, seguimiento, programador, contratacion, contratista, sugerencias
 from routes.sesion import admin_actual
 
 router = APIRouter(prefix="/api/admin", dependencies=[Depends(admin_actual)])
@@ -94,6 +94,13 @@ def cambiar_estado(pid: str, c: CambioEstado, yo: dict = Depends(admin_actual)):
     try: return {"ok": True, "proyecto": proyectos.cambiar_estado(pid, c.estado, c.motivo, yo["correo"])}
     except proyectos.ErrorProyecto as e: raise HTTPException(400, str(e))
 
+@router.get("/proyectos/{pid}/sugerencias")
+def sugerencias_proyecto(pid: str):
+    """Valores sugeridos para el formulario: frecuencia y horario que cumple la cámara, y plazo según la contratación
+    (src/sugerencias.py). No guarda nada: el administrador decide."""
+    if not proyectos.obtener(pid): raise HTTPException(404, "Proyecto no encontrado")
+    return dict(captura=sugerencias.captura(pid), plazo=sugerencias.plazo(pid))
+
 @router.get("/proyectos/{pid}/historial")
 def historial_proyecto(pid: str):
     if not proyectos.obtener(pid): raise HTTPException(404)
@@ -121,6 +128,20 @@ def probar_clima(pid: str):
     if not p: raise HTTPException(404)
     try: return {"ok": True, "actual": clima.actual(p)}
     except clima.ErrorClima as e: raise HTTPException(400, str(e))
+
+# ---------- Contratación desde fuentes oficiales (src/contratacion.py) ----------
+@router.get("/contrataciones/plantilla.csv")
+def plantilla_contrataciones():
+    """Plantilla de carga (con una fila de ejemplo): es el formato que se pide por oficio a PROERI, la DIE o CONAVI."""
+    return Response(contratacion.plantilla().encode("utf-8-sig"), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="plantilla_contrataciones.csv"'})
+
+@router.post("/contrataciones/carga")
+async def cargar_contrataciones(archivo: UploadFile = File(...), yo: dict = Depends(admin_actual)):
+    """Carga la plantilla (CSV o Excel). Todo queda "Propuesto" hasta que alguien lo verifique en el panel de la obra."""
+    try: return contratacion.cargar(archivo.filename, await archivo.read(), yo["correo"])
+    except contratista.ErrorContratista as e: raise HTTPException(400, str(e))   # incluye ErrorContratacion
+
 
 # ---------- Usuarios y asignaciones ----------
 @router.get("/usuarios")

@@ -9,10 +9,10 @@ Las imágenes se sirven por routes/auditor.py (/camara/{pid}/{archivo}), que exi
 Sitio público: solo se publica la ÚLTIMA foto de cada obra (publica()) y el time-lapse del ÚLTIMO día con fotos
 (timelapse()), siempre en su VERSIÓN PÚBLICA, nunca la del auditor:
     - sintéticas: la escena sin los recuadros de detección (make_data.py la guarda en camara/publica/)
-    - recibidas por la API: se reduce a 960 px y se vuelve a codificar, lo que elimina los metadatos (EXIF, GPS);
-      se guarda en camara/publica/ la primera vez que se pide
+    - reales (API o ETL): se reducen a 960 px y se vuelven a codificar, lo que elimina los metadatos (EXIF, GPS);
+      se guardan en camara/publica/ la primera vez que se piden
 Así la ciudadanía (y la empresa fiscalizada) ve la obra, pero no lo que la IA está detectando.
-Pendiente antes de producción: difuminar rostros y placas en las fotos reales."""
+No se difuminan personas ni placas: el proyecto lo decidió el 29/11/2026 (ítem PUB-01 del backlog descartado)."""
 import io
 from datetime import datetime
 import pandas as pd
@@ -26,9 +26,11 @@ class ErrorImagen(Exception):
     """Imagen rechazada; el mensaje se devuelve a la cámara como HTTP 400."""
     pass
 
-def listar(pid, n=12, fecha=None):
+def listar(pid, n=12, fecha=None, por_dia=False):
     """Últimas n imágenes de la obra (más recientes primero), con la URL para mostrarlas.
-    Con `fecha` (AAAA-MM-DD): todas las de ese día (hasta n), en orden de hora, para el detalle del calendario."""
+    Con `fecha` (AAAA-MM-DD): todas las de ese día (hasta n), en orden de hora, para el detalle del calendario.
+    Con `por_dia`: la última foto de cada uno de los últimos n días con fotos (panel: "Última imagen de cada día";
+    con muchas fotos por día, las n más recientes serían todas del mismo día y casi iguales)."""
     partes = []
     f = proyectos.carpeta(pid) / "camara" / "indice.csv"
     if f.exists(): partes.append(pd.read_csv(f).assign(origen="sintética"))
@@ -39,7 +41,10 @@ def listar(pid, n=12, fecha=None):
     if not partes: return []
     d = pd.concat(partes)
     if fecha: d = d[d.fecha.astype(str) == fecha].sort_values("hora").head(n).astype(object)
-    else: d = d.sort_values(["fecha", "hora"], ascending=False).head(n).astype(object)
+    else:
+        d = d.sort_values(["fecha", "hora"], ascending=False)
+        if por_dia: d = d.drop_duplicates("fecha")   # ordenadas de la más reciente: queda la última de cada día
+        d = d.head(n).astype(object)
     d = d.where(d.notna(), None)  # sin análisis de IA todavía: personas/maquinaria/confianza en None
     return [dict(r, url=f"/camara/{pid}/{r['archivo']}") for r in d.to_dict("records")]
 
@@ -48,8 +53,9 @@ def ultima(pid):
     l = listar(pid, 1)
     return dict(url=l[0]["url"], fecha=str(l[0]["fecha"]), hora=str(l[0]["hora"])) if l else None
 
-def _version_publica(pid, im):
-    """Ruta de la versión pública de una foto (la crea la primera vez), o None si no se puede publicar."""
+def version_publica(pid, im):
+    """Ruta de la versión pública de una foto (camara/publica/; la crea la primera vez), o None si no se puede publicar.
+    Sintéticas: la escena limpia de make_data.py. Reales: reducida a 960 px y sin metadatos (EXIF, GPS)."""
     cam = proyectos.carpeta(pid) / "camara"; destino = cam / "publica" / im["archivo"]
     if not destino.exists():
         if im["origen"] == "sintética": return None  # sin versión limpia (datos generados antes de este cambio)
@@ -64,26 +70,33 @@ def publica(pid):
     """(ruta del archivo de la versión pública de la última foto, datos de la foto) o (None, None) si no hay versión publicable."""
     l = listar(pid, 1)
     if not l: return None, None
-    destino = _version_publica(pid, l[0])
+    destino = version_publica(pid, l[0])
     return (destino, dict(fecha=str(l[0]["fecha"]), hora=str(l[0]["hora"]))) if destino else (None, None)
 
 MAX_TIMELAPSE = 48  # cuadros como máximo (si el día tiene más fotos se toman repartidas en la jornada)
 MIN_TIMELAPSE = 6   # fotos mínimas para que un día sirva de time-lapse (Ticabán: su último día tiene 1 sola foto apta)
 
-def timelapse(pid):
-    """Time-lapse público: las fotos de UN día (el más reciente con al menos MIN_TIMELAPSE fotos; si ninguno llega,
-    el último con fotos), en versión pública y en orden de hora. Devuelve {fecha, fotos: [{archivo, hora, ruta}]} o
-    None. Solo ese día: el resto del historial es parte del expediente de auditoría y no se publica
-    (routes/publico.py valida que se pida un archivo de esta lista)."""
+def cuadros_timelapse(pid):
+    """(fecha, fotos) que forman el time-lapse público: el día más reciente con al menos MIN_TIMELAPSE fotos (si
+    ninguno llega, el último con fotos), hasta MAX_TIMELAPSE fotos repartidas en la jornada. (None, []) sin fotos."""
     recientes = listar(pid, 200)  # ~ últimos días; alcanza para encontrar uno con suficientes fotos
-    if not recientes: return None
+    if not recientes: return None, []
     por_dia = {}
     for im in recientes: por_dia[str(im["fecha"])] = por_dia.get(str(im["fecha"]), 0) + 1
     fecha = next((f for f in sorted(por_dia, reverse=True) if por_dia[f] >= MIN_TIMELAPSE), str(recientes[0]["fecha"]))
     ims = listar(pid, 200, fecha)
     if len(ims) > MAX_TIMELAPSE:  # repartidas: primera, última y las intermedias a intervalos iguales
         ims = [ims[round(i * (len(ims) - 1) / (MAX_TIMELAPSE - 1))] for i in range(MAX_TIMELAPSE)]
-    fotos = [dict(archivo=im["archivo"], hora=str(im["hora"]), ruta=r) for im in ims if (r := _version_publica(pid, im))]
+    return fecha, ims
+
+def timelapse(pid):
+    """Time-lapse público: las fotos de UN día (el más reciente con al menos MIN_TIMELAPSE fotos; si ninguno llega,
+    el último con fotos), en versión pública y en orden de hora. Devuelve {fecha, fotos: [{archivo, hora, ruta}]} o
+    None. Solo ese día: el resto del historial es parte del expediente de auditoría y no se publica
+    (routes/publico.py valida que se pida un archivo de esta lista)."""
+    fecha, ims = cuadros_timelapse(pid)
+    if not ims: return None
+    fotos = [dict(archivo=im["archivo"], hora=str(im["hora"]), ruta=r) for im in ims if (r := version_publica(pid, im))]
     return dict(fecha=fecha, fotos=fotos) if fotos else None
 
 def guardar(pid, datos: bytes, tomada=None, personas=None, maquinaria=None, confianza=None):

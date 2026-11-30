@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 import re
 from config import ETL
-from src import metrics, store, reports, proyectos, tablero, auth, clima, imagenes as imgs, reporteria, contratista, salud_camara, ciclo_alertas
+from src import metrics, store, reports, proyectos, tablero, auth, clima, imagenes as imgs, reporteria, contratista, salud_camara, ciclo_alertas, contratacion
 from src.etl import encuadre
 from routes.sesion import usuario_actual, proyecto_permitido
 
@@ -23,6 +23,28 @@ def _con_datos(p):
     """Algunas rutas necesitan el registro diario de la IA (diario.csv); una obra nueva aún no lo tiene (409)."""
     if not p["datos"]: raise HTTPException(409, "Este proyecto aún no tiene cámara ni datos")
     return p
+
+
+# ---------- contratación desde fuentes oficiales (src/contratacion.py) ----------
+@router.get("/contratacion")
+def contratacion_obra(p: dict = Depends(proyecto_permitido)):
+    """Procedimientos de contratación de la obra (contratista, montos, fechas, fuente) y su estado de revisión, con
+    sus alertas K-xx (con ciclo de vida: tablero.calculos las guarda también en obras sin registro diario)."""
+    al = [a for a in tablero.calculos(p)["alertas_obra"] if a["codigo"].startswith("K-")]
+    return dict(procesos=contratacion.listar(p["id"]), estado_obra=p["estado"], alertas=al)
+
+@router.get("/contratacion/{cid}/historial")
+def historial_contratacion(cid: int, p: dict = Depends(proyecto_permitido)):
+    return contratacion.historial(p["id"], cid)
+
+class Revision(BaseModel):
+    verificado: bool = True
+
+@router.post("/contratacion/{cid}/verificar")
+def verificar_contratacion(cid: int, r: Revision, p: dict = Depends(proyecto_permitido), u: dict = Depends(usuario_actual)):
+    """La persona revisó el procedimiento contra sus fuentes: pasa a "Verificado" y empieza a generar alertas K-xx."""
+    if not contratacion.verificar(p["id"], cid, u["correo"], r.verificado): raise HTTPException(404, "Procedimiento no encontrado en esta obra")
+    return {"ok": True}
 
 
 # ---------- ciclo de vida de las alertas (ALE-01; src/ciclo_alertas.py) ----------
@@ -51,7 +73,7 @@ def historial_alerta(alerta_id: int, p: dict = Depends(proyecto_permitido)):
 def salud(p: dict = Depends(proyecto_permitido)):
     """Sección "Salud de la cámara": fotos por día y hora, huecos, cobertura, cambios de encuadre y alertas S-xx.
     Funciona también en obras sin registro diario de la IA (solo necesita fotos)."""
-    return salud_camara.resumen(p)
+    return tablero.calculos(p)["salud"]   # en caché mientras no cambien los datos (src/tablero.py)
 
 @router.get("/encuadre/{archivo}")
 def panel_encuadre(archivo: str, p: dict = Depends(proyecto_permitido)):
@@ -77,16 +99,19 @@ def revisar_cambio(fecha: str, r: RevisionCambio, p: dict = Depends(proyecto_per
 # ---------- resumen, imágenes y registros diarios ----------
 @router.get("/resumen")
 def resumen(p: dict = Depends(proyecto_permitido)):
-    """Sección "Resumen" del panel: KPIs, estado, alertas, resumen de la IA y serie de avance."""
-    _con_datos(p); r = metrics.resumen_obra(p["id"])
+    """Sección "Resumen" del panel: KPIs, estado, alertas, resumen de la IA, serie de avance y actividad observada
+    (metrics.actividad: la capa de entrada cuando el avance físico no se mide, ítem VIS-01)."""
+    _con_datos(p); r = tablero.calculos(p)["r"]   # en caché mientras no cambien los datos (src/tablero.py)
     return dict(obra=p, kpis=r["kpis"], estado=r["estado"], texto=r["texto"], alertas=r["alertas"],
-                resumen_ia=metrics.resumen_ia(r["d"], r["kpis"], r["alertas"]), serie=metrics.serie(r["d"]))
+                resumen_ia=metrics.resumen_ia(r["d"], r["kpis"], r["alertas"]), serie=metrics.serie(r["d"]),
+                actividad=metrics.actividad(r["d"]))
 
 @router.get("/imagenes")
-def imagenes(n: int = 12, fecha: str | None = None, p: dict = Depends(proyecto_permitido)):
+def imagenes(n: int = 12, fecha: str | None = None, por_dia: bool = False, p: dict = Depends(proyecto_permitido)):
     """Últimas n imágenes (recibidas por API + sintéticas). n se limita a 1..200.
-    Con ?fecha=AAAA-MM-DD devuelve las de ese día (detalle del calendario), en orden de hora."""
-    return imgs.listar(p["id"], min(max(n, 1), 200), fecha)
+    Con ?fecha=AAAA-MM-DD devuelve las de ese día (detalle del calendario), en orden de hora.
+    Con ?por_dia=1, la última de cada uno de los últimos n días con fotos (resumen del panel)."""
+    return imgs.listar(p["id"], min(max(n, 1), 200), fecha, por_dia)
 
 @router.get("/diario")
 def diario(p: dict = Depends(proyecto_permitido)):

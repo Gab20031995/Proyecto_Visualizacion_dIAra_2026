@@ -39,7 +39,7 @@ function api(ruta, opciones) {
 function graficoAvance(serie, brecha) {
   /* Datos reales sin medición de avance (prev/obs en null): mensaje en lugar del gráfico */
   serie = serie.filter(function (r) { return r.prev != null && r.obs != null });
-  if (serie.length < 2) return '<p class="vacio-msg">⚪ El avance físico aún no se mide en esta obra: la IA actual cuenta personas y vehículos en las fotos. ' +
+  if (serie.length < 2) return '<p class="vacio-msg">El avance físico aún no se mide en esta obra: la IA actual cuenta personas y vehículos en las fotos. ' +
     "Medir el avance requiere entrenar el modelo con fotos etiquetadas de la obra.</p>";
   var n = serie.length, X = function (i) { return 40 + 420 * i / (n - 1) }, Y = function (v) { return 180 - 1.6 * v };
   var linea = function (c) { return serie.map(function (r, i) { return X(i).toFixed(1) + "," + Y(r[c]).toFixed(1) }).join(" ") };
@@ -56,4 +56,6 @@ function graficoAvance(serie, brecha) {
 }
 
 /* El backend devuelve el estado con un emoji al inicio ("🔴 Atrasada", "🟠 Con retraso leve", "🟢 Según lo previsto") */
+/* Texto del estado sin el emoji inicial (el color ya lo da el badge con claseEstado) */
+function textoEstado(e) { return String(e == null ? "" : e).replace(/^[^A-Za-zÁÉÍÓÚÑáéíóúñ¿]+/, "") }
 function claseEstado(e) { return e.indexOf("🔴") === 0 ? "b-r" : e.indexOf("🟠") === 0 ? "b-o" : e.indexOf("⚪") === 0 ? "b-n" : "b-g" }  /* ⚪ = avance sin medición */

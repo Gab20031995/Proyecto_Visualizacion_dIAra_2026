@@ -17,12 +17,18 @@ UMBRALES = {"dias_sin_maquinaria": 3,   # A-01: días seguidos sin maquinaria co
             "reportado_vs_ia_pts": 5,   # C-01: avance reportado en la bitácora por encima del observado por la IA
             "financiero_vs_fisico_pts": 10,  # C-02: % del presupuesto ejecutado por encima del avance físico observado
             "dias_sin_bitacora": 3,     # C-05: días con actividad registrada por la cámara sin bitácora (últimos 7)
+            "financiero_vs_plan_pts": 20,  # C-06: % del presupuesto ejecutado por encima del avance PLANIFICADO (cronograma); ALTA desde el doble
+            # Vigencia de los datos (tablero.py): pasados estos días sin fotos nuevas, los indicadores de la obra se
+            # muestran como "datos viejos" (en gris, con la antigüedad en primer plano) y nunca en verde
+            "datos_vigentes_dias": 3,
             # A-05: inactividad con datos REALES (personas detectadas + índice de cambio). Calibrado con Limoncito (nov. 2026):
             # el índice de cambio de un día con obra va de ~2,4 (p10) a ~14 (p90); con < 5 y sin personas solo hubo días
             # sueltos o feriados (Miércoles y Jueves Santo 2026). Ver src/alerts.py.
             # Ciclo de vida de las alertas (src/ciclo_alertas.py): una alerta Abierta o En revisión por más de estos días
             # (desde que el sistema la detectó por primera vez) se marca como VENCIDA en el panel, el Home y el reporte.
             "plazo_atencion_dias": 5,
+            # Contratación (src/contratacion.py, alertas K-xx; solo con datos VERIFICADOS de fuentes oficiales)
+            "sobrecosto_pct": 10,       # K-02: monto adjudicado por encima del presupuesto base (ALTA desde el doble)
             "dias_inactividad": 3,      # A-05: días hábiles seguidos sin actividad visible (ALTA desde el doble)
             "cambio_inactivo": 5.0}     # A-05: índice de cambio (% de píxeles) por debajo del cual no se ve movimiento
 
@@ -61,7 +67,8 @@ ADMIN_PASS = os.environ.get("ADMIN_PASS", "admin")
 AUDITOR_DEMO = ("Ana Mora", "ana@cgr.go.cr", os.environ.get("AUDITOR_PASS", "demo"), ["P-001"])  # nombre, correo, clave, proyectos
 
 SECRET_KEY = os.environ.get("SECRET_KEY", "")  # firma de las cookies; vacío: se genera uno al arrancar (las sesiones caducan al reiniciar)
-SESION_HORAS = 8
+# Duración de la sesión desde que la persona ingresa (no se renueva con el uso): al vencer, el panel pide ingresar de nuevo.
+SESION_HORAS = 1
 
 # ---------- Clima: varias fuentes consolidadas ----------
 # Las claves se leen SOLO de variables de entorno; nunca escribirlas en el código.

@@ -23,8 +23,9 @@ html{scroll-padding-top:0}
 .bloque{scroll-margin-top:calc(var(--cab) + 48px);padding-top:20px}
 .bloque + .bloque{margin-top:12px;border-top:1px solid var(--bd)}
 .bloque>.tit{display:flex;gap:12px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
-.bloque>.tit h2{font-size:20px;margin:0}
+.bloque>.tit h2{font-size:26px;margin:0;line-height:1.15}
 .bloque>.tit p{margin:2px 0 0}
+.card>.tit{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}  /* título + botón dentro de una tarjeta (bandeja de alertas, alertas de la cámara) */
 
 /* ---------- Rejillas e indicadores (KPI) ---------- */
 .grid{display:grid;gap:12px}
@@ -33,7 +34,7 @@ html{scroll-padding-top:0}
 .g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
 .kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .kpi{padding:12px 14px}
-.kpi b{display:block;font-size:22px;color:var(--tx);font-variant-numeric:tabular-nums;line-height:1.2}
+.kpi b{display:block;font-family:var(--serif);font-weight:600;font-size:24px;color:var(--tx);font-variant-numeric:tabular-nums;line-height:1.2}   /* cifras en serifa, como en la landing */
 .kpi.mal b{color:var(--al)}.kpi.bien b{color:var(--ok)} /* panel.js: kpi(texto, valor, "mal" | "bien") */
 @media(max-width:900px){.g2,.g3{grid-template-columns:1fr}}
 
@@ -47,7 +48,7 @@ html{scroll-padding-top:0}
 a.link{color:var(--pr);font-weight:600;text-decoration:none}a.link:hover{text-decoration:underline}
 
 /* ---------- Tablas (con desplazamiento horizontal propio en pantallas angostas) ---------- */
-.tabla{overflow-x:auto;border:1px solid var(--bd);border-radius:12px;background:var(--card)}
+.tabla{overflow-x:auto;border:1px solid var(--bd);border-radius:var(--radio);background:var(--card)}
 table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
 th,td{padding:8px 10px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap;vertical-align:middle}
 th{background:var(--bg);color:var(--mu);font-weight:600}
@@ -58,3 +59,19 @@ td.num,th.num{text-align:right} /* columnas numéricas alineadas a la derecha */
 .check{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd);color:var(--tx);margin:0;font-size:14px}
 .check input{width:auto}
 .err{color:var(--al);font-size:13px;min-height:18px;margin:6px 0 0}
+/* Barra apilada de actividad observada en las tarjetas (panel.js: barraActividad) */
+.act-barra{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--bd);margin:2px 0 4px}.act-barra i{display:block;height:100%}
+/* Punto de color de los avisos "Requiere atención" (reemplaza a los emojis: el tipo se ve por el color y se lee en el texto) */
+.pto{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;margin-right:8px;vertical-align:1px;background:var(--mu)}
+.pto.alta{background:var(--al)}.pto.vencida{background:var(--al);box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--al)}
+.pto.camara{background:var(--wa)}.pto.obs{background:var(--pr)}.pto.aporte{background:var(--ok)}.pto.aviso{background:var(--mu)}
+/* Tarjetas con datos viejos (tablero.py, datos_vigentes = false): la antigüedad va primero y los indicadores en gris */
+.vigencia{color:var(--al);font-size:13px;font-weight:600}
+.tp.viejo .act-barra,.tp.viejo .barra,.tp.viejo .mini,.proy.viejo .act-barra,.proy.viejo .barras,.proy.viejo .datos-p{filter:grayscale(1);opacity:.55}
+.chip-ej{position:absolute;top:10px;right:10px;background:#000a;color:#fff;font-size:11px;padding:2px 8px;border-radius:99px}
+/* "Requiere atención": una línea por obra (punto del motivo más grave, motivos y enlace a la sección) */
+.aviso{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-top:1px solid var(--bd)}.aviso:first-of-type{border-top:0}
+.aviso a{margin-left:auto;white-space:nowrap}
+/* VIS-07: muestras de leyenda y segmentos con textura (la misma que los gráficos SVG: rayas a 45°) */
+.leg i.tx-al,.act-barra i.tx-al{background:repeating-linear-gradient(45deg,var(--al) 0 2.5px,#f2b8b8 2.5px 5px)}
+.leg i.tx-wa{background:repeating-linear-gradient(45deg,var(--wa) 0 2.5px,#f5dc9c 2.5px 5px)}
