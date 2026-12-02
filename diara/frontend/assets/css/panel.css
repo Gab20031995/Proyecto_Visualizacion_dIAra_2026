@@ -35,7 +35,7 @@ html{scroll-padding-top:0}
 .kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .kpi{padding:12px 14px}
 .kpi b{display:block;font-family:var(--serif);font-weight:600;font-size:24px;color:var(--tx);font-variant-numeric:tabular-nums;line-height:1.2}   /* cifras en serifa, como en la landing */
-.kpi.mal b{color:var(--al)}.kpi.bien b{color:var(--ok)} /* panel.js: kpi(texto, valor, "mal" | "bien") */
+.kpi.mal b{color:var(--al-t)}.kpi.bien b{color:var(--ok-t)} /* panel.js: kpi(texto, valor, "mal" | "bien") */
 @media(max-width:900px){.g2,.g3{grid-template-columns:1fr}}
 
 /* ---------- Utilidades ---------- */
@@ -58,7 +58,7 @@ td.num,th.num{text-align:right} /* columnas numéricas alineadas a la derecha */
 /* ---------- Casillas de verificación en listas (asignación de auditores/proyectos) y errores de formulario ---------- */
 .check{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd);color:var(--tx);margin:0;font-size:14px}
 .check input{width:auto}
-.err{color:var(--al);font-size:13px;min-height:18px;margin:6px 0 0}
+.err{color:var(--al-t);font-size:13px;min-height:18px;margin:6px 0 0}
 /* Barra apilada de actividad observada en las tarjetas (panel.js: barraActividad) */
 .act-barra{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--bd);margin:2px 0 4px}.act-barra i{display:block;height:100%}
 /* Punto de color de los avisos "Requiere atención" (reemplaza a los emojis: el tipo se ve por el color y se lee en el texto) */
@@ -66,7 +66,7 @@ td.num,th.num{text-align:right} /* columnas numéricas alineadas a la derecha */
 .pto.alta{background:var(--al)}.pto.vencida{background:var(--al);box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--al)}
 .pto.camara{background:var(--wa)}.pto.obs{background:var(--pr)}.pto.aporte{background:var(--ok)}.pto.aviso{background:var(--mu)}
 /* Tarjetas con datos viejos (tablero.py, datos_vigentes = false): la antigüedad va primero y los indicadores en gris */
-.vigencia{color:var(--al);font-size:13px;font-weight:600}
+.vigencia{color:var(--al-t);font-size:13px;font-weight:600}
 .tp.viejo .act-barra,.tp.viejo .barra,.tp.viejo .mini,.proy.viejo .act-barra,.proy.viejo .barras,.proy.viejo .datos-p{filter:grayscale(1);opacity:.55}
 .chip-ej{position:absolute;top:10px;right:10px;background:#000a;color:#fff;font-size:11px;padding:2px 8px;border-radius:99px}
 /* "Requiere atención": una línea por obra (punto del motivo más grave, motivos y enlace a la sección) */

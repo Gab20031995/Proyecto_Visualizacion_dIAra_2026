@@ -1,0 +1,28 @@
+# Integración continua de dIAra: corre las pruebas automáticas (diara/tests/) en cada push y en cada pull request.
+# Si una prueba falla, GitHub marca el commit o el PR con una ✗ roja y muestra cuál falló (pestaña "Actions").
+# Las pruebas usan una base temporal (ver diara/tests/conftest.py): no necesitan secretos ni datos reales.
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: diara        # el proyecto vive en la subcarpeta diara/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"        # la misma versión que usa el equipo en local
+          cache: pip
+          cache-dependency-path: |
+            diara/requirements.txt
+            diara/requirements-dev.txt
+      - name: Instalar dependencias (servidor + pruebas; sin las de IA, que no hacen falta)
+        run: python -m pip install -r requirements.txt -r requirements-dev.txt
+      - name: Correr las pruebas
+        run: python -m pytest

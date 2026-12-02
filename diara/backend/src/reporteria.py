@@ -241,7 +241,7 @@ def datos_proyecto(p, desde, hasta):
     if im:
         ruta = proyectos.carpeta(pid) / "camara" / im[0]["archivo"]
         if ruta.is_file():
-            det = "" if im[0].get("personas") is None else f" - {im[0]['personas']} persona(s), {'con' if im[0]['maquinaria'] else 'sin'} maquinaria"
+            det = "" if im[0].get("personas") is None else f" - {im[0]['personas']} persona(s), {'con' if im[0]['maquinaria'] else 'sin'} vehículos en la obra"
             x["imagen"] = dict(ruta=str(ruta), pie=f"Cámara {p.get('camara') or ''} - {im[0]['fecha']} {im[0]['hora']}{det}")
     return x
 

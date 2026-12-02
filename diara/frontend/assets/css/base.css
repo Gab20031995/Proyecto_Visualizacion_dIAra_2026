@@ -12,9 +12,12 @@
    --prt principal tenue · --ok verde · --al rojo (alerta) · --cl azul (lluvia) · --wa ámbar · --btx texto sobre --pr
    Modo oscuro: se aplica según la preferencia del sistema, salvo que la página fuerce data-theme="light" o "dark". */
 :root{--serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;--radio:4px;--bg:#f4f6f8;--card:#fff;--tx:#14202b;--mu:#5b6b7a;--bd:#dde3e9;--pr:#0b5cab;--prt:#e6f0fa;--ok:#2e9e5b;--al:#d64545;--cl:#2f7fd1;--wa:#e0a100;--btx:#fff;
+  /* Texto en colores del semáforo (contraste WCAG >= 4,5, revisado con la fórmula de WhoCanUse): los rellenos usan
+     --al/--wa/--ok/--cl; el texto chico, estos tonos más oscuros del mismo matiz */
+  --al-t:#bc2929;--wa-t:#8a6300;--ok-t:#227543;--cl-t:#2566a9;
   box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f161d;--card:#18222c;--tx:#e8eef3;--mu:#93a4b3;--bd:#2a3744;--pr:#5aa3ea;--prt:#1b2d41;--btx:#071522}}
-:root[data-theme="dark"]{--bg:#0f161d;--card:#18222c;--tx:#e8eef3;--mu:#93a4b3;--bd:#2a3744;--pr:#5aa3ea;--prt:#1b2d41;--btx:#071522}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f161d;--card:#18222c;--tx:#e8eef3;--mu:#93a4b3;--bd:#2a3744;--pr:#5aa3ea;--prt:#1b2d41;--btx:#071522;--al-t:#e17777;--wa-t:#e0a100;--ok-t:#34b468;--cl-t:#64a0dd;}}
+:root[data-theme="dark"]{--bg:#0f161d;--card:#18222c;--tx:#e8eef3;--mu:#93a4b3;--bd:#2a3744;--pr:#5aa3ea;--prt:#1b2d41;--btx:#071522;--al-t:#e17777;--wa-t:#e0a100;--ok-t:#34b468;--cl-t:#64a0dd;}
 
 /* ---------- Base ---------- */
 html{scroll-padding-top:calc(70px + env(safe-area-inset-top,0px));scroll-behavior:smooth} /* los anclas (#seccion) no quedan bajo el encabezado fijo */
@@ -55,8 +58,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 /* ---------- Etiquetas de estado (badges) ----------
    b-r rojo (alerta/atraso) · b-o ámbar (revisar) · b-g verde (bien) · b-b azul (lluvia/info) · b-n neutro */
 .badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
-.b-r{background:#d6454530;color:var(--al)}.b-o{background:#e0a10030;color:var(--wa)}.b-g{background:#2e9e5b30;color:var(--ok)}
-.b-b{background:#2f7fd130;color:var(--cl)}.b-n{background:var(--bg);color:var(--mu);border:1px solid var(--bd)}
+.b-r{background:#d6454530;color:var(--al-t)}.b-o{background:#e0a10030;color:var(--wa-t)}.b-g{background:#2e9e5b30;color:var(--ok-t)}
+.b-b{background:#2f7fd130;color:var(--cl-t)}.b-n{background:var(--bg);color:var(--mu);border:1px solid var(--bd)}
 
 /* ---------- Gráficos SVG y leyendas (common.js: graficoAvance) ---------- */
 .chart{width:100%;height:auto;display:block;max-height:340px}

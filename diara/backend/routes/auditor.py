@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 import re
 from config import ETL
-from src import metrics, store, reports, proyectos, tablero, auth, clima, imagenes as imgs, reporteria, contratista, salud_camara, ciclo_alertas, contratacion
+from src import metrics, store, reports, proyectos, tablero, auth, clima, imagenes as imgs, reporteria, contratista, salud_camara, ciclo_alertas, contratacion, evidencia, antes_despues, validacion_ia
 from src.etl import encuadre
 from routes.sesion import usuario_actual, proyecto_permitido
 
@@ -62,6 +62,35 @@ def gestionar_alerta(alerta_id: int, cambio: CambioAlerta, p: dict = Depends(pro
     """El auditor cambia el estado de una alerta; queda en el historial con su motivo, quién y cuándo."""
     try: return ciclo_alertas.cambiar_estado(p["id"], alerta_id, cambio.estado, cambio.motivo, u["correo"])
     except ciclo_alertas.ErrorAlerta as e: raise HTTPException(400, str(e))
+
+@router.get("/antes-despues")
+def antes_y_despues(dias: int | None = 7, p: dict = Depends(proyecto_permitido)):
+    """Dos fotos a la misma hora separadas por `dias` (sin `dias`: desde el inicio). src/antes_despues.py"""
+    return antes_despues.comparar(p["id"], dias if dias and dias > 0 else None)
+
+class Validacion(BaseModel):
+    archivo: str
+    correcta: bool
+    motivo: str | None = None
+
+@router.post("/validaciones")
+def validar_deteccion(v: Validacion, p: dict = Depends(proyecto_permitido), u: dict = Depends(usuario_actual)):
+    """El auditor marca si la detección de la IA en una foto es correcta (src/validacion_ia.py)."""
+    try: validacion_ia.guardar(p["id"], v.archivo, v.correcta, v.motivo, u["correo"])
+    except validacion_ia.ErrorValidacion as e: raise HTTPException(400, str(e))
+    return validacion_ia.resumen(p["id"])
+
+@router.get("/validaciones")
+def validaciones(archivo: str | None = None, p: dict = Depends(proyecto_permitido)):
+    """Resumen de la precisión validada de la obra y, con ?archivo=, las validaciones de esa foto."""
+    return dict(resumen=validacion_ia.resumen(p["id"]), foto=validacion_ia.de_foto(p["id"], archivo) if archivo else [])
+
+@router.get("/alertas/{alerta_id}/evidencia")
+def evidencia_alerta(alerta_id: int, p: dict = Depends(proyecto_permitido)):
+    """Días y fotos que respaldan la alerta (src/evidencia.py): lo que el auditor necesita para su informe."""
+    e = evidencia.de_alerta(p["id"], alerta_id)
+    if e is None: raise HTTPException(404, "Alerta no encontrada en esta obra")
+    return e
 
 @router.get("/alertas/{alerta_id}/historial")
 def historial_alerta(alerta_id: int, p: dict = Depends(proyecto_permitido)):

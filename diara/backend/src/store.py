@@ -91,6 +91,9 @@ CREATE TABLE IF NOT EXISTS alertas(id INTEGER PRIMARY KEY AUTOINCREMENT, project
 -- Cada cambio de estado de una alerta: quién, cuándo, de qué estado a cuál y por qué (también los automáticos)
 CREATE TABLE IF NOT EXISTS alertas_historial(id INTEGER PRIMARY KEY AUTOINCREMENT, alerta_id INTEGER NOT NULL REFERENCES alertas(id),
   estado_anterior TEXT, estado_nuevo TEXT NOT NULL, motivo TEXT, usuario TEXT, fecha TEXT DEFAULT CURRENT_TIMESTAMP);
+-- Validación humana de la IA (src/validacion_ia.py): ¿la detección de esta foto es correcta? Una por persona y foto.
+CREATE TABLE IF NOT EXISTS validaciones_ia(id INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL, archivo TEXT NOT NULL,
+  correcta INTEGER NOT NULL, motivo TEXT, usuario TEXT NOT NULL, fecha TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(project_id, archivo, usuario));
 -- Contratación de cada obra desde fuentes OFICIALES (src/contratacion.py): una fila por obra y procedimiento.
 -- revision: 'Propuesto' (cargado, sin revisar) o 'Verificado' (una persona lo revisó); solo lo verificado genera alertas K-xx.
 CREATE TABLE IF NOT EXISTS contrataciones(id INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL, fuente TEXT,
@@ -245,6 +248,8 @@ COLUMNAS_PROYECTO_NUEVAS = {
     "etl_nitidez_min": "REAL",            # umbral propio de nitidez; NULL = el general (config.ETL["nitidez_min"])
     "etl_ventana_dias": "INTEGER",        # solo descargar los últimos N días con fotos; NULL = todo el historial
     "etl_excluir": "TEXT",                # JSON [[desde, hasta, motivo], ...]: períodos que la curación descarta a mano
+    # --- Zona de la obra (src/ia/zona.py): la IA solo cuenta personas y vehículos dentro de este polígono ---
+    "zona_obra": "TEXT",                  # JSON [[x, y], ...] en proporciones de la foto (0-1); NULL = toda la foto
 }
 
 def _agregar_columnas_proyecto(c):

@@ -77,6 +77,18 @@
 /* Bandeja de alertas: familia de cada alerta y enlace a su sección */
 .fam{display:inline-block;font-size:11px;font-weight:600;color:var(--mu);border:1px solid var(--bd);border-radius:99px;padding:0 7px;margin-right:4px;vertical-align:1px}
 .alerta .ir{font-size:12.5px;margin-left:8px}
+/* Antes y después: dos fotos lado a lado (una sobre otra en celular) */
+.ad-par{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ad-par figure{margin:0}
+.ad-par img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--radio);cursor:zoom-in;display:block}
+.ad-par figcaption{font-size:13px;margin-top:4px}
+@media(max-width:600px){.ad-par{grid-template-columns:1fr}}
+/* Validación de la detección en el visor de fotos */
+.validar{margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}.validar select{width:auto}
+/* Ventana de evidencia de una alerta: un bloque por día con una tira de fotos */
+.evid-dia{border-top:1px solid var(--bd);padding:10px 0}.evid-dia:first-of-type{border-top:0}
+.evid-tira{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;margin-top:8px}
+.evid-tira figure{margin:0}.evid-tira img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--radio);cursor:zoom-in;display:block}
+.evid-tira figcaption{font-size:11.5px;color:var(--mu)}
 /* Datos viejos: los indicadores describen el pasado; en gris salvo la antigüedad (tono "mal") */
 .kpis.viejo .kpi:not(.mal) b{color:var(--mu)}
 .viejo-graf{filter:grayscale(1);opacity:.6}
@@ -86,7 +98,7 @@
 tr.click{cursor:pointer}tr.click:hover td{background:var(--prt)}
 /* Empresa ejecutora: filas de la bitácora que contradicen a la IA */
 tr.contradice td{background:#d645450f}
-.motivo{color:var(--al);font-size:12px;display:block}
+.motivo{color:var(--al-t);font-size:12px;display:block}
 .cmp{font-variant-numeric:tabular-nums;white-space:nowrap}
 
 .obs-item{border-top:1px solid var(--bd);padding:12px 0}.obs-item:first-child{border-top:0;padding-top:0}
@@ -161,9 +173,13 @@ tr.contradice td{background:#d645450f}
       <p class="mu" style="margin:8px 0 0">Una alerta indica necesidad de revisión, no prueba automática de incumplimiento.</p></div>
     <div class="tit sec" style="margin-bottom:8px"><h3 style="margin:0">Última imagen de cada día</h3><a class="link" href="#imagenes">Ver todas ↓</a></div>
     <div class="galeria tira" id="ultimas"></div>
+    <div class="card sec" id="antes-despues"><div class="tit" style="margin-bottom:6px"><h3 id="ad-tit" style="margin:0">Antes y después</h3>
+      <span class="fila" id="ad-opciones"><button class="sm" data-ad="7">1 semana</button><button class="sm" data-ad="30">1 mes</button><button class="sm" data-ad="0">Desde el inicio</button></span></div>
+      <p class="que-graf">Dos fotos de la cámara a la misma hora del día, para ver el cambio sin depender de la IA</p><div id="ad-fotos"></div></div>
     <div class="grid g2 sec">
       <div class="card"><h3>Resumen de la IA</h3><ul class="ia" id="ia"></ul>
-        <p class="mu" style="margin:10px 0 0">Generado a partir de las detecciones, el cronograma y el clima. Es un apoyo: valide con las imágenes.</p></div>
+        <p class="mu" style="margin:10px 0 0">Generado a partir de las detecciones, el cronograma y el clima. Es un apoyo: valide con las imágenes.</p>
+        <p style="margin:8px 0 0;font-size:13.5px" id="ia-precision"></p></div>
       <div class="card"><h3 id="graf-tit">Avance previsto vs. observado</h3><p class="que-graf" id="graf-que"></p><div id="graf"></div></div>
     </div>
   </section>
@@ -347,7 +363,7 @@ function detecciones(im) {
   if (im.personas == null) return '<div class="det"><span class="badge b-n">Sin análisis de IA</span></div>';  /* recibida de la cámara, aún sin procesar */
   /* confianza null = la IA no detectó nada en la foto (no hay puntaje que mostrar) */
   return '<div class="det"><span class="badge b-n">' + im.personas + " personas</span>" +
-    '<span class="badge ' + (im.maquinaria ? "b-g" : "b-r") + '">Maquinaria: ' + (im.maquinaria ? "sí" : "no") + "</span>" +
+    '<span class="badge ' + (im.maquinaria ? "b-g" : "b-n") + '" title="Autos, buses o camiones dentro de la zona de la obra (el detector no reconoce maquinaria de obra)">Vehículos: ' + (im.maquinaria ? "sí" : "no") + "</span>" +
     (im.confianza == null ? "" : '<span class="badge ' + (im.confianza < 0.6 ? "b-r" : "b-g") + '">' + Math.round(im.confianza * 100) + "%</span>") + "</div>"
 }
 function tarjetaFoto(im, anotar) {
@@ -367,10 +383,62 @@ function verImagen(archivo, otra) {
   abrirModal('<img class="grande" src="' + esc(im.url) + '" alt="Captura de cámara del ' + esc(im.fecha) + '">' +
     "<h2 style='margin-top:12px'>" + diaSemana(im.fecha) + " " + fmtFecha(im.fecha) + (im.hora ? " · " + esc(im.hora) : "") + "</h2>" +
     '<p class="mu" style="margin:0">' + (im.personas == null ? "Imagen recibida de la cámara · aún sin análisis de IA" :
-      im.personas + " persona(s) · " + (im.maquinaria ? "maquinaria detectada" : "sin maquinaria") + (im.confianza == null ? "" : " · confianza " + Math.round(im.confianza * 100) + "%")) + "</p>" +
+      im.personas + " persona(s) · " + (im.maquinaria ? "vehículos en la obra" : "sin vehículos") + (im.confianza == null ? "" : " · confianza " + Math.round(im.confianza * 100) + "%")) + "</p>" +
+    (im.personas == null ? "" : '<div class="validar" id="validar"><span>¿La detección de la IA es correcta?</span> <button class="sm" data-val="1">Sí</button> <button class="sm" data-val="0">No</button>' +
+      '<select id="val-motivo" class="hide" aria-label="Qué está mal"><option value="">— Qué está mal —</option></select> <span class="mu" id="val-estado"></span></div>') +
     '<p style="margin:14px 0 0"><button class="pri" id="anotar">Anotar observación</button> <button data-cerrar>Cerrar</button></p>', true);
   $("#anotar").onclick = function () { cerrarModal(); anotar(im) };
+  if (im.personas != null) validarFoto(im);
 }
+/* Validación humana de la detección (src/validacion_ia.py): «Sí» o «No» + qué está mal. Con esto se mide cuánto acierta
+   la IA en la obra (se muestra en «Resumen de la IA») y quedan fotos etiquetadas para entrenar un detector propio. */
+function validarFoto(im) {
+  var estado = $("#val-estado"), sel = $("#val-motivo");
+  api(A("/validaciones?archivo=" + encodeURIComponent(im.archivo))).then(function (r) {
+    sel.innerHTML = '<option value="">— Qué está mal —</option>' + r.resumen.motivos.map(function (m) { return "<option>" + esc(m) + "</option>" }).join("");
+    var mia = r.foto.filter(function (v) { return v.usuario === (S.yo || {}).correo })[0];
+    if (mia) estado.textContent = "Ya la validó: " + (mia.correcta ? "correcta" : "incorrecta (" + mia.motivo + ")") + ". Puede cambiarlo.";
+  });
+  function enviar(correcta, motivo) {
+    api(A("/validaciones"), { json: { archivo: im.archivo, correcta: correcta, motivo: motivo || null } }).then(function (r) {
+      estado.textContent = "Guardado. Precisión validada en la obra: " + r.correctas + " de " + r.fotos + " fotos (" + r.pct + " %)."; S.validacion = r; pintarValidacion();
+    }).catch(function (e) { estado.textContent = e.message });
+  }
+  $$('#validar [data-val]').forEach(function (b) {
+    b.onclick = function () {
+      if (b.dataset.val === "1") { sel.classList.add("hide"); enviar(true) }
+      else { sel.classList.remove("hide"); estado.textContent = "Elija qué está mal."; sel.focus() }
+    };
+  });
+  sel.onchange = function () { if (sel.value) enviar(false, sel.value) };
+}
+/* Línea de precisión validada en la tarjeta «Resumen de la IA» */
+function pintarValidacion() {
+  var r = S.validacion, el = $("#ia-precision"); if (!el || !r) return;
+  if (!r.fotos) { el.innerHTML = "Precisión de la IA: <b>sin validar todavía</b>. Abra una foto y responda «¿La detección es correcta?»."; return }
+  var top = Object.keys(r.por_motivo).sort(function (a, b) { return r.por_motivo[b] - r.por_motivo[a] })[0];
+  el.innerHTML = "Precisión validada por auditores: <b>" + r.correctas + " de " + r.fotos + " fotos correctas (" + r.pct + " %)</b>" +
+    (top ? ". Error más común: " + esc(top.toLowerCase()) + " (" + r.por_motivo[top] + ")." : ".");
+}
+function cargarValidacion() { return api(A("/validaciones")).then(function (r) { S.validacion = r.resumen; pintarValidacion() }) }
+
+/* ---------- ANTES Y DESPUÉS (src/antes_despues.py) ----------
+   Dos fotos de la cámara a la misma hora, separadas por 1 semana, 1 mes o desde el inicio: la evidencia visual de
+   avance más directa, sin IA. */
+function cargarAntesDespues(dias) {
+  $$("#ad-opciones button").forEach(function (b) { b.classList.toggle("pri", b.dataset.ad === String(dias)) });
+  return api(A("/antes-despues?dias=" + dias)).then(function (r) {
+    var c = $("#ad-fotos");
+    if (!r) { c.innerHTML = '<p class="vacio-msg">Hacen falta fotos de al menos dos días.</p>'; return }
+    if (!r.antes) { c.innerHTML = '<p class="vacio-msg">No hay fotos de hace ' + dias + " días (±3) para comparar con el " + fmtFecha(r.despues.fecha) + ". Pruebe con otro intervalo.</p>"; return }
+    var fig = function (f, t) { return '<figure><img src="' + esc(f.url) + '" alt="' + t + ": " + esc(f.fecha) + '" data-adf="' + esc(f.archivo) + '"><figcaption><b>' + t + "</b> · " + diaSemana(f.fecha) + " " + fmtFecha(f.fecha) + " · " + esc(f.hora) + "</figcaption></figure>" };
+    $("#ad-tit").textContent = "Así cambió la obra en " + r.separacion_dias + " días";
+    c.innerHTML = '<div class="ad-par">' + fig(r.antes, "Antes") + fig(r.despues, "Después") + "</div>";
+    S.adFotos = [r.antes, r.despues];
+    $$("#ad-fotos [data-adf]").forEach(function (i) { i.onclick = function () { var f = S.adFotos.filter(function (x) { return x.archivo === i.dataset.adf })[0]; verImagen(f.archivo, f) } });
+  }).catch(function (e) { $("#ad-fotos").innerHTML = '<p class="vacio-msg">' + esc(e.message) + "</p>" });
+}
+
 /* "Anotar" en una foto: ventana para registrar una observación con esa fecha y esa foto (ver formObs) */
 function anotar(im) { formObs({ fecha: im.fecha, im: im }) }
 
@@ -748,7 +816,7 @@ function pintarClimaReal(c) {
     '<div class="fila" style="align-items:baseline;gap:14px"><b style="font-size:32px">' + n1(a.temp) + '°C</b><span>' + esc(a.condicion || "") + "</span></div>" +
     '<div class="kpis" style="margin-top:10px">' + kpi("Humedad", n1(a.humedad, "%")) + kpi("Viento", n1(a.viento_kmh, " km/h")) + kpi("Prob. de lluvia", n1(a.prob_lluvia, "%")) + "</div>" +
     '<p class="mu" style="margin:8px 0 0">Mediana de ' + a.fuentes.length + " fuente(s): " + a.fuentes.map(function (f) { return esc(f.fuente) + " " + n1(f.temp, "°") }).join(" · ") + "</p>" +
-    (a.errores && a.errores.length ? '<p class="mu" style="margin:4px 0 0;color:var(--al)">' + a.errores.map(esc).join("<br>") + "</p>" : "")
+    (a.errores && a.errores.length ? '<p class="mu" style="margin:4px 0 0;color:var(--al-t)">' + a.errores.map(esc).join("<br>") + "</p>" : "")
     : aviso(c.error_actual || "Sin datos actuales.") + (c.coordenadas ? "" : aviso("La obra no tiene coordenadas configuradas.")));
   $("#clima-pron").innerHTML = c.pronostico.length ? '<div class="tabla"><table><thead><tr><th>Día</th><th>Condición</th><th class="num">Máx/Mín</th><th class="num">Lluvia</th><th class="num">Prob.</th><th>Acuerdo</th><th>Previsión</th></tr></thead><tbody>' +
     c.pronostico.map(function (d) {
@@ -985,7 +1053,7 @@ function graficoActividad(a) {
     /* Sin ningún índice de cambio, la línea del umbral y su escala no significan nada: en su lugar, un aviso */
     (sinCambio ? '<text x="' + ((x0 + x1) / 2) + '" y="' + ((c0 + c1) / 2) + '" text-anchor="middle">Sin índice de cambio en este período (fotos muy separadas)</text>'
       : '<line x1="' + x0 + '" y1="' + yC(a.umbral_cambio) + '" x2="' + x1 + '" y2="' + yC(a.umbral_cambio) + '" stroke="var(--al)" stroke-dasharray="4 3"/>' +
-        '<text x="' + (x1 + 4) + '" y="' + (yC(a.umbral_cambio) + 3) + '" fill="var(--al)">A-05</text>' +   /* fuera del área: no tapa barras */
+        '<text x="' + (x1 + 4) + '" y="' + (yC(a.umbral_cambio) + 3) + '" fill="var(--al-t)">A-05</text>' +   /* fuera del área: no tapa barras */
         '<text x="2" y="' + (yC(maxC) + 4) + '">' + Math.round(maxC) + '</text><text x="2" y="' + (c0 + 3) + '">0</text>') +
     '<text x="2" y="' + (yP(maxP) + 4) + '">' + maxP + '</text><text x="2" y="' + (p0 + 3) + '">0</text>' + et + "</svg>" +
     '<div class="leg"><span><i style="background:var(--ok)"></i>Actividad visible</span><span><i class="tx-al"></i>Sin actividad visible</span>' +
@@ -1033,10 +1101,31 @@ function pintarAlertas(sel, lista, vacio, conFamilia) {
     var f = FAM[a.codigo.charAt(0)] || ["", ""];
     return '<div class="alerta ' + a.gravedad + (a.vencida ? " vencida" : "") + '"><div class="cab-al"><div>' + (conFamilia ? '<span class="fam">' + f[0] + "</span>" : "") + "<b>" + esc(a.codigo) + " · " + esc(a.gravedad) +
       '</b> <span class="mu">· ' + esc(a.periodo) + "</span> " + badgeAlerta(a) + "</div>" +
-      (a.id ? '<button class="sm" data-alerta="' + a.id + '">Gestionar</button>' : "") + "</div><div>" + esc(a.descripcion) +
+      (a.id ? '<span class="fila" style="gap:6px"><button class="sm" data-evid="' + a.id + '">Ver evidencia</button><button class="sm" data-alerta="' + a.id + '">Gestionar</button></span>' : "") + "</div><div>" + esc(a.descripcion) +
       (conFamilia && f[1] !== "graf" ? '<a class="link ir" href="#' + f[1] + '">Ver en ' + f[0] + " →</a>" : "") + "</div></div>"
   }).join("") : '<p class="vacio-msg">' + vacio + "</p>";
   $$("[data-alerta]", $(sel)).forEach(function (b) { b.onclick = function () { gestionarAlerta(+b.dataset.alerta) } });
+  $$("[data-evid]", $(sel)).forEach(function (b) { b.onclick = function () { verEvidencia(+b.dataset.evid) } });
+}
+/* «Ver evidencia» (GET /alertas/{id}/evidencia, src/evidencia.py): los días y una muestra de las fotos que respaldan la
+   alerta, con la razón de por qué esos días. Clic en una foto la amplía; «Abrir en el calendario» lleva al día completo. */
+function verEvidencia(id) {
+  var a = S.alertas[id];
+  api(A("/alertas/" + id + "/evidencia")).then(function (e) {
+    S.evidFotos = [];
+    var dias = e.dias.map(function (d) {
+      var enCal = S.diario && S.diario.registros.some(function (r) { return r.fecha === d.fecha });
+      return '<div class="evid-dia"><div class="fila" style="justify-content:space-between"><b>' + diaSemana(d.fecha) + " " + fmtFecha(d.fecha) +
+        ' <span class="mu" style="font-weight:400">· ' + d.total + " foto(s)" + (d.total > d.fotos.length ? ", muestra de " + d.fotos.length : "") + "</span></b>" +
+        (enCal ? '<button class="sm" data-evcal="' + d.fecha + '">Abrir en el calendario</button>' : "") + '</div><div class="evid-tira">' +
+        d.fotos.map(function (f) { S.evidFotos.push(f); return '<figure><img loading="lazy" src="' + esc(f.url) + '" alt="Foto del ' + esc(f.fecha) + " " + esc(f.hora) + '" data-ev="' + (S.evidFotos.length - 1) + '"><figcaption>' + esc(f.hora) +
+          (f.personas != null ? " · " + f.personas + " pers." : "") + "</figcaption></figure>" }).join("") + "</div></div>";
+    }).join("");
+    abrirModal("<h2>Evidencia · " + esc(e.codigo) + '</h2><p style="margin-top:0">' + esc(e.descripcion) + '</p><p class="mu">' + esc(e.explicacion) + "</p>" +
+      (e.contratacion ? '<p><a class="btn sm" href="#contratacion" data-cerrar>Ver el procedimiento en Contratación</a></p>' : dias || '<p class="vacio-msg">Sin fotos para mostrar.</p>'));
+    $$("#mbody [data-ev]").forEach(function (im) { im.onclick = function () { var f = S.evidFotos[+im.dataset.ev]; verImagen(f.archivo, f) } });
+    $$("#mbody [data-evcal]").forEach(function (b) { b.onclick = function () { cerrarModal(); verDia(b.dataset.evcal, true) } });
+  }).catch(function (x) { toast(x.message) });
 }
 /* Ventana para cambiar el estado: estado nuevo, motivo (obligatorio en algunos) e historial de cambios de la alerta */
 function gestionarAlerta(id, desdeHistorial) {
@@ -1081,6 +1170,7 @@ function historialAlertas() {
   }).catch(function (e) { toast(e.message) });
 }
 $$("[data-historial-alertas]").forEach(function (b) { b.onclick = historialAlertas });
+$$("#ad-opciones [data-ad]").forEach(function (b) { b.onclick = function () { cargarAntesDespues(+b.dataset.ad) } });
 /* Después de un cambio: vuelve a pedir el resumen (alertas de la obra) y la salud de la cámara */
 function recargarAlertas() {
   return Promise.all([S.resumen ? api(A("/resumen")).then(function (r) { S.resumen = r; pintarResumen(); if (S.contratacion) pintarContratacion() }) : cargarContratacion(), cargarCamara()]);
@@ -1323,7 +1413,7 @@ api("/api/yo").then(function (yo) {
       if (h === "#imagenes") plegar("imagenes", true);
       var t = $(h === "#observaciones" ? "#calendario" : h); if (t) t.scrollIntoView();
     }
-    return Promise.all([cargarObs().then(function () { if (h === "#observaciones") listaObs(null, "abiertas") }), cargarAportes(), cargarClimaReal(), cargarEmpresa(), cargarContratacion(),
+    return Promise.all([cargarObs().then(function () { if (h === "#observaciones") listaObs(null, "abiertas") }), cargarAportes(), cargarClimaReal(), cargarEmpresa(), cargarContratacion(), cargarValidacion(), cargarAntesDespues(7),
       cargarCamara().then(function () { if (h === "#camara") $("#camara").scrollIntoView() })]);   /* llega tarde: se vuelve a ubicar */
   });
 }).catch(function (e) { if (e.message !== "sesion") toast("Error al cargar el panel: " + e.message) });

@@ -38,9 +38,9 @@
 .datos-p{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
 .datos-p div{background:var(--bg);border-radius:var(--radio);padding:6px 4px}
 .datos-p b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
-.datos-p .mal b{color:var(--al)}
+.datos-p .mal b{color:var(--al-t)}
 .proy .pie{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--bd);padding-top:10px;margin-top:auto}
-.sin-aud{color:var(--al);font-size:12px;font-weight:600}
+.sin-aud{color:var(--al-t);font-size:12px;font-weight:600}
 /* Formulario de proyecto */
 #mbody:has(#f-proy){max-width:880px}
 #f-proy fieldset{border:1px solid var(--bd);border-radius:var(--radio);padding:4px 14px 14px;margin:12px 0 0}
@@ -48,9 +48,9 @@
 #f-proy .g2f{display:grid;gap:0 12px;grid-template-columns:1fr 1fr}
 #f-proy .g3f{display:grid;gap:0 12px;grid-template-columns:1fr 1fr 1fr}
 @media(max-width:640px){#f-proy .g2f,#f-proy .g3f{grid-template-columns:1fr}}
-#f-proy .req::after{content:" *";color:var(--al)}
+#f-proy .req::after{content:" *";color:var(--al-t)}
 .mapa{width:100%;height:240px;border:1px solid var(--bd);border-radius:var(--radio);margin-top:10px;background:var(--bg)}
-.coord-ok{color:var(--ok);font-size:13px}.coord-mal{color:var(--al);font-size:13px}
+.coord-ok{color:var(--ok-t);font-size:13px}.coord-mal{color:var(--al-t);font-size:13px}
 .token{font-family:ui-monospace,Consolas,monospace;font-size:13px}
 pre.ej{background:var(--bg);border:1px solid var(--bd);border-radius:var(--radio);padding:10px;font-size:12px;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
 .estado-u{display:inline-flex;gap:6px;align-items:center;cursor:pointer;margin:0;color:var(--tx);font-size:13px}
@@ -58,14 +58,19 @@ pre.ej{background:var(--bg);border:1px solid var(--bd);border-radius:var(--radio
 /* Estado de la obra: las no activas (Finalizado/Cancelado) se atenúan; Suspendido se marca en naranja */
 .proy.inactiva{opacity:.72}.proy.suspendida{border-color:#e0a10080}
 .acciones{display:flex;gap:6px;flex-wrap:wrap}
-.acciones button.peligro{color:var(--al)}
+.acciones button.peligro{color:var(--al-t)}
 .filtros{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .filtros input{max-width:280px}
 .filtros .chip-f{border:1px solid var(--bd);background:var(--card,#fff);border-radius:99px;padding:4px 12px;font-size:13px;cursor:pointer}
 .filtros .chip-f.on{background:var(--pr);border-color:var(--pr);color:#fff}
 /* Aviso cuando la API no responde (p. ej. página abierta sin el servidor o servidor con código viejo) */
 .aviso-error{border-color:#d6454580;background:#d645450d}
-.sug span{flex:1;font-size:13px;min-width:12em}   /* texto de las sugerencias del formulario de la obra */
+.sug span{flex:1;font-size:13px;min-width:12em}
+/* Zona de la obra: foto con el polígono y las cajas de la IA encima */
+.zona-lienzo{position:relative;line-height:0;user-select:none}.zona-lienzo img{width:100%;border-radius:var(--radio)}
+.zona-lienzo svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.z-ok{fill:none;stroke:#22c55e;stroke-width:3}.z-fuera{fill:none;stroke:#9ca3af;stroke-width:2;stroke-dasharray:6 4}
+.z-pol{fill:#0b5cab33;stroke:#0b5cab;stroke-width:3}.z-pto{fill:#fff;stroke:#0b5cab;stroke-width:2}   /* texto de las sugerencias del formulario de la obra */
 /* VIS-05: barra pequeña en celda (escala 0-100 %) con marca opcional (lo planificado o el umbral) */
 .mb{display:inline-flex;position:relative;width:70px;height:8px;border-radius:99px;background:var(--bd);overflow:visible;vertical-align:middle;margin-right:6px}
 .mb i{display:block;height:100%}.mb i:first-child{border-radius:99px 0 0 99px}
@@ -75,14 +80,14 @@ pre.ej{background:var(--bg);border:1px solid var(--bd);border-radius:var(--radio
 .vig>.mu{font-size:12px}
 .vbar{display:flex;align-items:center;gap:6px}.vbar .mb{flex:1;margin:0}
 .como-leer{margin-top:8px;font-size:13.5px}.como-leer summary{cursor:pointer;color:var(--pr);font-weight:600}.como-leer p{margin:6px 0 0;color:var(--mu)}
-.aviso-error h3{color:var(--al);margin:0 0 6px}
+.aviso-error h3{color:var(--al-t);margin:0 0 6px}
 /* Seguimiento */
-.seg .pos{color:var(--ok)}.seg .neg{color:var(--al)}
+.seg .pos{color:var(--ok-t)}.seg .neg{color:var(--al-t)}
 .seg td.num{font-variant-numeric:tabular-nums}
 .hist-item{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--bd);font-size:13px}
 .hist-item:last-child{border-bottom:0}
 svg.brechas text{font-size:11px;fill:var(--mu)}svg.brechas .eje{stroke:var(--bd)}
-.cam{font-size:12.5px;color:var(--mu)}.cam.mal{color:var(--al)}  /* línea de salud de la cámara en las tarjetas */
+.cam{font-size:12.5px;color:var(--mu)}.cam.mal{color:var(--al-t)}  /* línea de salud de la cámara en las tarjetas */
 </style>
 </head>
 <body>
@@ -313,13 +318,14 @@ function pintarProyectos() {
       '<div><div class="mu" style="margin-bottom:4px">Empresa ejecutora</div><div class="chips">' + emp + "</div></div>" +
       '<div class="acciones"><span class="mu" style="align-self:center">Estado:</span>' + (acciones || '<span class="mu" style="align-self:center">sin acciones (cancelado)</span>') +
         '<button class="sm" data-historial="' + esc(p.id) + '" title="Historial de cambios de estado">Historial</button></div>' +
-      '<div class="pie"><span><button class="sm" data-editar="' + esc(p.id) + '">Editar</button> <button class="sm" data-asignar="' + esc(p.id) + '">Auditores</button> <button class="sm" data-empresa="' + esc(p.id) + '">Empresa</button></span>' +
+      '<div class="pie"><span><button class="sm" data-editar="' + esc(p.id) + '">Editar</button> <button class="sm" data-asignar="' + esc(p.id) + '">Auditores</button> <button class="sm" data-empresa="' + esc(p.id) + '">Empresa</button>' + (p.datos ? ' <button class="sm" data-zona="' + esc(p.id) + '" title="Área de la foto donde está la obra: la IA solo cuenta lo que cae adentro">Zona de la obra</button>' : "") + "</span>" +
       '<a class="link" href="/proyecto?p=' + encodeURIComponent(p.id) + '">Ver proyecto →</a></div></div>'
   }).join("");
   $$("[data-estado]").forEach(function (b) { b.onclick = function () { modalEstado(b.dataset.estado, b.dataset.destino) } });
   $$("[data-historial]").forEach(function (b) { b.onclick = function () { modalHistorial(b.dataset.historial) } });
   $$("[data-asignar]").forEach(function (b) { b.onclick = function () { modalAsignar(b.dataset.asignar, "auditor") } });
   $$("[data-empresa]").forEach(function (b) { b.onclick = function () { modalAsignar(b.dataset.empresa, "contratista") } });
+  $$("[data-zona]").forEach(function (b) { b.onclick = function () { modalZona(b.dataset.zona) } });
   $$("[data-editar]").forEach(function (b) { b.onclick = function () { api("/api/admin/proyectos/" + encodeURIComponent(b.dataset.editar)).then(modalProyecto).catch(function (e) { toast(e.message) }) } });
 }
 
@@ -367,6 +373,54 @@ function opciones(lista, actual) { return lista.map(function (o) { return "<opti
 
 /* Formulario de proyecto. p = null: crear (al guardar se reabre en modo edición para configurar la cámara);
    p = proyecto: editar (muestra además el token de la API de imágenes y "Probar clima"). */
+/* ---------- Zona de la obra (src/ia/zona.py) ----------
+   Sobre una foto reciente de la cámara se marca el área de la obra con clics (cada clic agrega un punto del polígono).
+   Las detecciones de esa foto se ven como cajas: verdes las que cuentan (su punto de apoyo, el centro del borde
+   inferior, cae dentro), grises las que quedan fuera. Al guardar, se recalculan los conteos de TODAS las fotos de la
+   obra desde las cajas guardadas (sin volver a correr la IA) y se vuelve a publicar la obra. */
+function modalZona(pid) {
+  api("/api/admin/proyectos/" + encodeURIComponent(pid) + "/zona").then(function (z) {
+    if (!z.foto) { abrirModal("<h2>Zona de la obra</h2><p class='vacio-msg'>Esta obra aún no tiene fotos analizadas por la IA.</p>"); return }
+    var F = z.foto, P = (z.puntos || []).slice();
+    abrirModal("<h2>Zona de la obra · " + esc(pid) + '</h2><p class="mu" style="margin-top:0">Haga clic sobre la foto para marcar los bordes del área de la obra. ' +
+      "La IA solo contará las personas y los vehículos cuyo punto de apoyo caiga adentro (por ejemplo, para no contar el tránsito de la calle). " +
+      "Verde: cuenta · gris: queda fuera.</p>" +
+      '<div class="zona-lienzo"><img src="' + esc(F.url) + '" alt="Foto de referencia de la cámara"><svg id="z-svg" viewBox="0 0 ' + F.ancho + " " + F.alto + '" preserveAspectRatio="none"></svg></div>' +
+      '<p class="mu" id="z-res" style="margin:8px 0 0"></p><p class="err" id="z-err"></p>' +
+      '<p class="fila" style="margin:10px 0 0"><button type="button" id="z-deshacer">Deshacer punto</button><button type="button" id="z-borrar">Toda la foto (sin zona)</button>' +
+      '<span class="grow"></span><button class="pri" id="z-guardar">Guardar y recalcular</button><button type="button" data-cerrar>Cerrar</button></p>', true);
+    var svg = $("#z-svg");
+    function dibujar() {
+      var dentroZ = function (c) { if (P.length < 3) return true; var x = (c[0] + c[2]) / 2 / F.ancho, y = c[3] / F.alto, d = false;
+        for (var i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) d = !d; return d };
+      var n = { persona: [0, 0], vehiculo: [0, 0] };
+      var cajas = F.cajas.map(function (d) { var ok = dentroZ(d.caja); n[d.clase][ok ? 0 : 1]++;
+        return '<rect x="' + d.caja[0] + '" y="' + d.caja[1] + '" width="' + (d.caja[2] - d.caja[0]) + '" height="' + (d.caja[3] - d.caja[1]) + '" class="' + (ok ? "z-ok" : "z-fuera") + '"/>' }).join("");
+      var pts = P.map(function (p) { return (p[0] * F.ancho) + "," + (p[1] * F.alto) }).join(" ");
+      svg.innerHTML = cajas + (P.length ? '<polygon points="' + pts + '" class="z-pol"/>' : "") +
+        P.map(function (p) { return '<circle cx="' + p[0] * F.ancho + '" cy="' + p[1] * F.alto + '" r="' + F.ancho / 160 + '" class="z-pto"/>' }).join("");
+      $("#z-res").textContent = (P.length >= 3 ? "Zona de " + P.length + " puntos. " : P.length ? "Marque al menos 3 puntos. " : "Sin zona: cuenta toda la foto. ") +
+        "En esta foto contarían " + n.persona[0] + " persona(s) y " + n.vehiculo[0] + " vehículo(s)" + (n.persona[1] + n.vehiculo[1] ? "; quedan fuera " + n.persona[1] + " y " + n.vehiculo[1] + "." : ".");
+    }
+    svg.addEventListener("click", function (e) {
+      var r = svg.getBoundingClientRect();
+      P.push([Math.round((e.clientX - r.left) / r.width * 1e4) / 1e4, Math.round((e.clientY - r.top) / r.height * 1e4) / 1e4]); dibujar();
+    });
+    $("#z-deshacer").onclick = function () { P.pop(); dibujar() };
+    $("#z-borrar").onclick = function () { P = []; dibujar() };
+    $("#z-guardar").onclick = function () {
+      if (P.length && P.length < 3) { $("#z-err").textContent = "La zona necesita al menos 3 puntos (o ninguno, para contar toda la foto)."; return }
+      var b = this; b.disabled = true; b.textContent = "Recalculando…"; $("#z-err").textContent = "";
+      api("/api/admin/proyectos/" + encodeURIComponent(pid) + "/zona", { method: "PUT", json: { puntos: P.length ? P : null } }).then(function (r) {
+        $("#z-res").textContent = "Listo: " + r.fotos + " fotos recalculadas. Fotos con vehículos: " + r.antes.con_vehiculos + " → " + r.despues.con_vehiculos +
+          "; con personas: " + r.antes.con_personas + " → " + r.despues.con_personas + ".";
+        b.textContent = "Guardar y recalcular"; b.disabled = false; toast("Zona guardada y conteos recalculados"); cargar();
+      }).catch(function (e) { $("#z-err").textContent = e.message; b.textContent = "Guardar y recalcular"; b.disabled = false });
+    };
+    dibujar();
+  }).catch(function (e) { toast(e.message) });
+}
+
 function modalProyecto(p) {
   var nuevo = !p; p = p || { estado: "En ejecución", provincia: "" };
   abrirModal("<h2>" + (nuevo ? "Nuevo proyecto" : "Editar " + esc(p.id)) + '</h2><form id="f-proy" novalidate>' +
@@ -870,7 +924,7 @@ $("#g-actualizar").onclick = function () {
   var b = this; b.disabled = true; b.textContent = "Actualizando…"; $("#g-res").textContent = "";
   api("/api/admin/clima/actualizar", { method: "POST" }).then(function (r) {
     $("#g-res").innerHTML = r.map(function (x) {
-      return "<b>" + esc(x.proyecto) + "</b>: " + x.fuentes.map(function (f) { return esc(f.fuente) + " " + (f.ok ? "✓ " + f.horas + " h, " + f.pronostico + " d" : '<span style="color:var(--al)" title="' + esc(f.error) + '">✗ error</span>') }).join(" · ")
+      return "<b>" + esc(x.proyecto) + "</b>: " + x.fuentes.map(function (f) { return esc(f.fuente) + " " + (f.ok ? "✓ " + f.horas + " h, " + f.pronostico + " d" : '<span style="color:var(--al-t)" title="' + esc(f.error) + '">✗ error</span>') }).join(" · ")
     }).join("<br>");
     return cargarClima();
   }).catch(function (e) { $("#g-res").textContent = e.message }).then(function () { b.disabled = false; b.textContent = "↻ Actualizar ahora" });
@@ -954,7 +1008,7 @@ function cargarReportes() {
         var es = EST_ENVIO[h.estado] || [h.estado, "b-n"];
         return "<tr><td>" + esc(String(h.creado).slice(0, 16)) + "</td><td>" + esc(h.nombre || h.correo) + '<br><span class="mu">' + esc(h.correo) + "</span></td><td>" + esc(FREC[h.frecuencia] || h.frecuencia) +
           "</td><td>" + fmtFecha(h.desde) + (h.desde !== h.hasta ? " – " + fmtFecha(h.hasta) : "") + '</td><td><span class="badge ' + es[1] + '">' + es[0] + "</span>" +
-          (h.error ? '<div class="mu" style="font-size:12px;max-width:340px;color:var(--al)">' + esc(h.error) + "</div>" : "") + "</td><td>" + esc(h.origen) +
+          (h.error ? '<div class="mu" style="font-size:12px;max-width:340px;color:var(--al-t)">' + esc(h.error) + "</div>" : "") + "</td><td>" + esc(h.origen) +
           '</td><td class="num">' + (h.archivo ? '<a class="link" target="_blank" rel="noopener" href="/api/admin/reportes/archivo/' + h.id + '">PDF</a>' : "") + "</td></tr>"
       }).join("") + "</tbody>" : '<tbody><tr><td class="vacio-msg">Aún no se ha enviado ningún reporte.</td></tr></tbody>';
   });

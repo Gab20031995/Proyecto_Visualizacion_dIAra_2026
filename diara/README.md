@@ -135,6 +135,29 @@ de la misma función, así nunca se contradicen:
   desde la segunda consulta. Para que funcione, consultar alertas ya no escribe en la base si nada cambió.
 - Las obras de **ejemplo** (fotos sintéticas) se marcan como tales, no cuentan en los indicadores y no van en el reporte.
 
+## Evidencia de cada alerta y contraste de colores
+- **«Ver evidencia»** (cada alerta del panel; `src/evidencia.py`): muestra los días y una muestra de hasta 6 fotos por
+  día que respaldan la alerta, con la razón de por qué esos días. Episodios (A-01, A-05, C-03, C-04, S-04): desde
+  que empezó, hasta 3 días con fotos; cambio de encuadre (S-03): el día antes y el día del cambio; cámara sin fotos
+  (S-06, S-01): las últimas fotos que llegaron; alertas vigentes: los últimos 3 días con fotos; contratación (K-xx):
+  remite al procedimiento. Desde ahí se abre el día completo en el calendario.
+- **Contraste (WCAG, la misma fórmula de WhoCanUse):** el texto en colores del semáforo usa tonos propios
+  (`--al-t`, `--wa-t`, `--ok-t`, `--cl-t` en `base.css`) con razón ≥ 4,5 en modo claro y oscuro; antes las
+  etiquetas daban entre 1,95 (ámbar) y 3,38 (rojo). Barras y gráficos siguen con los colores de relleno.
+
+## Análisis de la IA: zona de la obra, antes y después, validación
+- **Zona de la obra** (Administración → Proyectos → «Zona de la obra»; `src/ia/zona.py`): sobre una foto reciente se
+  marca con clics el área de la obra. La IA solo cuenta personas y vehículos cuyo punto de apoyo (centro del borde
+  inferior de la caja) cae adentro: así no cuenta el tránsito (en el Puente, 3187 de 3250 fotos tenían «vehículos»).
+  Al guardar se recalculan los conteos de todas las fotos desde las cajas guardadas (sin volver a correr el detector)
+  y se vuelve a publicar la obra; es reversible («Toda la foto»). El panel dice «Vehículos» (no «Maquinaria»): el
+  detector reconoce autos, buses y camiones, no maquinaria de obra.
+- **Antes y después** (panel → Resumen; `src/antes_despues.py`): dos fotos a la misma hora separadas por 1 semana,
+  1 mes o desde el inicio (±3 días de tolerancia). Evidencia de avance que no depende de la IA.
+- **Validación de detecciones** (visor de fotos → «¿La detección de la IA es correcta?»; `src/validacion_ia.py`):
+  el auditor marca correcta o incorrecta y por qué. «Resumen de la IA» muestra la precisión validada de la obra y el
+  error más común; las fotos validadas sirven para entrenar un detector propio más adelante.
+
 ## Seguimiento y análisis (Administración → Seguimiento)
 Tabla comparativa de todas las obras (`src/seguimiento.py`): avance previsto y observado, **brecha y su tendencia en
 los últimos 7 registros** (▲ recupera / ▼ se atrasa más), alertas por gravedad, % del plazo contractual consumido

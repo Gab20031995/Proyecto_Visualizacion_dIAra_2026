@@ -94,6 +94,26 @@ def cambiar_estado(pid: str, c: CambioEstado, yo: dict = Depends(admin_actual)):
     try: return {"ok": True, "proyecto": proyectos.cambiar_estado(pid, c.estado, c.motivo, yo["correo"])}
     except proyectos.ErrorProyecto as e: raise HTTPException(400, str(e))
 
+class Zona(BaseModel):
+    puntos: list[list[float]] | None = None
+
+@router.get("/proyectos/{pid}/zona")
+def zona_obra(pid: str):
+    """Zona vigente y una foto de referencia con sus detecciones, para dibujarla (src/ia/zona.py)."""
+    from src.ia import zona
+    if not proyectos.obtener(pid): raise HTTPException(404, "Proyecto no encontrado")
+    return dict(puntos=zona.leer(pid), foto=zona.foto_muestra(pid))
+
+@router.put("/proyectos/{pid}/zona")
+def guardar_zona(pid: str, z: Zona, yo: dict = Depends(admin_actual)):
+    """Guarda la zona (o la quita, con puntos vacíos) y recalcula los conteos de la IA de toda la obra desde las
+    cajas guardadas, sin volver a correr el detector; luego vuelve a publicar la obra. Tarda unos segundos."""
+    from src.ia import zona
+    if not proyectos.obtener(pid): raise HTTPException(404, "Proyecto no encontrado")
+    try: zona.guardar(pid, z.puntos)
+    except zona.ErrorZona as e: raise HTTPException(400, str(e))
+    return zona.aplicar(pid)
+
 @router.get("/proyectos/{pid}/sugerencias")
 def sugerencias_proyecto(pid: str):
     """Valores sugeridos para el formulario: frecuencia y horario que cumple la cámara, y plazo según la contratación
