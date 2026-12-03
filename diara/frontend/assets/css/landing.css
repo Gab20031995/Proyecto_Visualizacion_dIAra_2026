@@ -126,10 +126,7 @@ body.landing{--serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palati
 /* ---------- Participar: pasos y formularios ---------- */
 .pasos{margin:16px 0;padding-left:20px}.pasos li{margin-bottom:10px}
 .formularios{background:var(--bg);padding:22px;border-radius:3px}
-.tabs2{display:flex;gap:4px;background:var(--card);padding:3px;border-radius:4px;border:1px solid var(--bd);margin:0 0 8px}
-.tabs2 button{border:0;background:none;flex:1;padding:7px 10px}.tabs2 button.on{background:var(--pr);color:var(--btx)}
 .landing input,.landing select,.landing textarea{border-radius:4px;background:var(--card)}
-.aporte{margin-top:8px}.aporte img{max-width:100%;border-radius:3px;margin-top:6px}
 .landing footer{border-top:1px solid var(--bd);padding:32px 20px 40px;font-size:13px}
 .landing footer p{margin:4px 0}.landing footer a{color:inherit}
 

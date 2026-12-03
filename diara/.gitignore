@@ -26,3 +26,6 @@ data/reportes/
 data/tareas.log
 data/plantilla/
 *.part
+
+# Pesos de modelos de IA (CLIP pesa 338 MB; GitHub no acepta archivos de más de 100 MB). Se descargan solos.
+weights/

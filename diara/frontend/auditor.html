@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="assets/css/panel.css">
 <style>
 /* ---------- Home del auditor ---------- */
-/* .tp = tarjeta de proyecto (toda la tarjeta es un enlace al panel). .barra = avance previsto/observado. .mini = 4 cifras */
+/* .tp = tarjeta de proyecto (toda la tarjeta es un enlace al panel). .barra = avance previsto/observado. .mini = 3 cifras */
 .saludo{margin:20px 0 14px}.saludo h1{font-size:32px;margin:0}
 .lista-p{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
 .tp{padding:0;overflow:hidden;display:flex;flex-direction:column;color:var(--tx);text-decoration:none;transition:box-shadow .15s,transform .15s}
@@ -31,7 +31,7 @@
 .barra{display:grid;grid-template-columns:72px 1fr 44px;gap:8px;align-items:center;font-size:12px;color:var(--mu)}
 .barra .t{height:8px;border-radius:99px;background:var(--bd);overflow:hidden}.barra .t i{display:block;height:100%}
 .barra b{color:var(--tx);text-align:right;font-variant-numeric:tabular-nums}
-.mini{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
 .mini div{background:var(--bg);border-radius:var(--radio);padding:6px 2px}
 .mini b{display:block;font-size:16px;font-variant-numeric:tabular-nums}.mini .mal b{color:var(--al-t)}
 .mini span{font-size:11px;color:var(--mu)}
@@ -65,14 +65,14 @@
 <script src="assets/js/panel.js"></script>
 <script>
 /* ================= Home del auditor: resumen de sus proyectos y acceso a cada panel ================= */
-/* Enlace al panel de un proyecto; `seccion` (opcional) salta directo a una sección (#resumen, #aportes...) */
+/* Enlace al panel de un proyecto; `seccion` (opcional) salta directo a una sección (#resumen, #camara...) */
 function url(p, seccion) { return "/proyecto?p=" + encodeURIComponent(p.id) + (seccion ? "#" + seccion : "") }
 function barra(t, v, color) { return '<div class="barra"><span>' + t + '</span><span class="t"><i style="width:' + Math.min(100, v || 0) + "%;background:" + color + '"></i></span><b>' + (v == null ? "—" : v + "%") + "</b></div>" }  /* v null: avance sin medición */
 /* Puntaje para ordenar las tarjetas: alertas altas (de cualquier familia, también cámara y contratación), vencidas,
-   total, aportes pendientes y atraso. Las obras de ejemplo van al final. */
+   total y atraso. Las obras de ejemplo van al final. */
 function urgencia(p) {
   var v = p.avisos || {};
-  return (p.ejemplo ? -1e6 : 0) + (v.altas || 0) * 100 + (v.vencidas || 0) * 20 + (v.total || 0) * 5 + p.aportes_pendientes - (p.brecha || 0);
+  return (p.ejemplo ? -1e6 : 0) + (v.altas || 0) * 100 + (v.vencidas || 0) * 20 + (v.total || 0) * 5 - (p.brecha || 0);
 }
 /* Línea de la cámara en las tarjetas: última foto y cobertura (sus alertas ya cuentan en "alertas") */
 function lineaCamara(p) {
@@ -89,7 +89,7 @@ function pintar(P) {
   var sum = function (f) { return R.reduce(function (s, p) { return s + (f(p) || 0) }, 0) };
   var viejas = R.filter(function (p) { return !p.datos_vigentes }).length, medidas = R.filter(function (p) { return p.brecha != null });
   var altas = sum(function (p) { return p.avisos.altas }), venc = sum(function (p) { return p.avisos.vencidas });
-  var pend = sum(function (p) { return p.aportes_pendientes }), obs = sum(function (p) { return p.obs_abiertas });
+  var obs = sum(function (p) { return p.obs_abiertas });
   $("#sub").textContent = P.length ? "Tiene " + P.length + " proyecto" + (P.length > 1 ? "s" : "") + " asignado" + (P.length > 1 ? "s" : "") + ". Elija uno para ver su panel completo." : "";
   if (!P.length) {
     $("#kpis").innerHTML = ""; $("#atencion").classList.add("hide");
@@ -103,19 +103,19 @@ function pintar(P) {
     (medidas.length ? kpi("Atrasados", medidas.filter(function (p) { return p.brecha <= -10 }).length, ok(medidas.filter(function (p) { return p.brecha <= -10 }).length), "De " + medidas.length + " obra(s) que miden avance") : "") +
     kpi("Alertas de gravedad alta", altas, ok(altas), "Obra, empresa, contratación y cámara") +
     kpi("Alertas vencidas", venc, ok(venc), "Abiertas o en revisión hace más del plazo de atención") +
-    kpi("Observaciones abiertas", obs) + kpi("Aportes por revisar", pend);
+    kpi("Observaciones abiertas", obs);
   $("#atencion").innerHTML = "<h3>Requiere su atención</h3>" + listaAtencion(P, url);
 
   $("#lista").innerHTML = P.slice().sort(function (a, b) { return urgencia(b) - urgencia(a) }).map(function (p) {
     var v = p.avisos;
     var foto = p.imagen ? '<img loading="lazy" src="' + esc(p.imagen.url) + '" alt="Última captura de ' + esc(p.nombre) + '"><span class="hora">' + fmtFecha(p.imagen.fecha).slice(0, 5) + " · " + esc(p.imagen.hora) + "</span>" : '<div class="vacia">Sin cámara conectada</div>';
     var badge = p.datos ? '<span class="badge ' + claseEstado(p.estado) + '">' + esc(textoEstado(p.estado)) + "</span>" : '<span class="badge b-n">' + esc(p.estado_obra || "Sin datos") + "</span>";
-    /* 4 cifras: la primera es la brecha si el avance se mide; si no, la antigüedad del dato */
+    /* 3 cifras: la primera es la brecha si el avance se mide; si no, la antigüedad del dato */
     var primera = p.brecha != null ? '<div class="' + (p.brecha <= -10 ? "mal" : "") + '"><b>' + p.brecha + "</b><span>brecha</span></div>"
       : '<div class="' + (p.datos_vigentes ? "" : "mal") + '"><b>' + (p.datos_dias == null ? "—" : p.datos_dias + " d") + "</b><span>último dato</span></div>";
     var mini = '<div class="mini">' + primera +
       '<div class="' + (v.altas ? "mal" : "") + '" title="' + v.obra + " obra · " + v.empresa + " empresa · " + v.contratacion + " contratación · " + v.camara + ' cámara"><b>' + v.total + "</b><span>alertas" + (v.altas ? " (" + v.altas + " altas)" : "") + "</span></div>" +
-      "<div><b>" + p.obs_abiertas + "</b><span>obs. abiertas</span></div><div><b>" + p.aportes_pendientes + "</b><span>aportes</span></div></div>";
+      "<div><b>" + p.obs_abiertas + "</b><span>obs. abiertas</span></div></div>";
     var cuerpo = p.datos ?
       (p.observado == null ? barraActividad(p.actividad)   /* avance sin medición: actividad observada (VIS-01) */
         : '<div style="display:grid;gap:6px">' + barra("Previsto", p.previsto, "var(--pr)") + barra("Observado", p.observado, "var(--wa)") + "</div>") + mini + lineaCamara(p)

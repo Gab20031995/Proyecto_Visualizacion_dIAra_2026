@@ -93,3 +93,11 @@ def test_validar_por_api_requiere_acceso_a_la_obra(cliente, entrar):
     pid = obra(); _fotos(pid, ["2026-03-10"])
     assert c.post(f"/api/auditor/{pid}/validaciones", json={"archivo": "2026-03-10_8.jpg", "correcta": True}).status_code == 404
     assert c.get("/api/auditor/P-001/validaciones").json()["resumen"]["motivos"] == validacion_ia.MOTIVOS
+
+
+def test_una_persona_marcada_dos_veces_cuenta_una():
+    """Limoncito, 04/06 07:28: el detector marcó la misma persona con dos cajas casi iguales y contaba 2."""
+    cajas = [dict(clase="persona", conf=0.413, caja=[809, 943, 837, 1026]), dict(clase="persona", conf=0.377, caja=[808, 941, 848, 1026]),
+             dict(clase="persona", conf=0.6, caja=[100, 100, 130, 180])]
+    assert zona.contar(cajas, 1600, 1200, None) == (2, 0)
+    assert [d["conf"] for d in zona.sin_duplicados(cajas)] == [0.6, 0.413]   # queda la de mayor confianza

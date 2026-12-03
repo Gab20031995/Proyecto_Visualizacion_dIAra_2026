@@ -117,24 +117,19 @@ function pintar() {
 }
 
 /* Detalle de obra (modal) */
-/* k: posición de la obra en `projects`. Muestra el avance general y los aportes ciudadanos ya aprobados */
+/* k: posición de la obra en `projects`. Muestra el avance general observado */
 function ver(k) {
   var p = projects[k], d = p.d;
   $("#mbody").innerHTML = foto(p) + "<h2>" + esc(p.n) + '</h2><p class="mu" style="margin:0 0 8px">Datos al ' + esc(d.f) + " · estimación de apoyo basada en IA; no sustituye la inspección técnica.</p>" +
     "<p>" + badge(p) + "</p>" +
     '<div style="margin:8px 0 4px">' + avance(d) + "</div>" +
     '<p class="mu" style="margin:10px 0 0">La Contraloría analiza estos datos junto con el cronograma, la bitácora y el clima. Las conclusiones (por ejemplo, si una obra está atrasada) se publican una vez concluida su revisión.</p>' +
-    '<h3 style="margin-top:16px">Aportes de la comunidad</h3><div id="maps" class="mu">' + (CON_SERVIDOR ? "Cargando…" : "Disponible al abrir el sitio desde el servidor.") + "</div>" +
-    '<p style="margin:14px 0 0"><button class="pri" id="mclose">Cerrar</button> <a class="btn" href="#participar" id="mpart">Aportar o suscribirme</a></p>';
+    '<p style="margin:14px 0 0"><button class="pri" id="mclose">Cerrar</button> <a class="btn" href="#participar" id="mpart">Recibir avisos de esta obra</a></p>';
   $("#modal").classList.add("on");
   tlObservar($("#mbody"));   /* el detalle también reproduce su time-lapse solo */
-  $("#mclose").onclick = $("#mpart").onclick = function () { $("#modal").classList.remove("on") };
-  if (CON_SERVIDOR) api("/api/aportes?proyecto=" + encodeURIComponent(p.id)).then(function (l) {
-    $("#maps").innerHTML = l.length ? l.map(function (a) {
-      return '<div class="card aporte" style="color:var(--tx)"><b>' + esc(a.tipo) + '</b> <span class="mu">· ' + esc(a.fecha) + " · " + esc(a.nombre) + "</span><div>" + esc(a.texto) + "</div>" +
-        (a.foto ? '<img src="' + esc(a.foto) + '" alt="Foto aportada por la comunidad">' : "") + "</div>"
-    }).join("") : "Aún no hay aportes revisados."
-  }).catch(function () { $("#maps").textContent = "No se pudieron cargar los aportes." });
+  $("#mclose").onclick = function () { $("#modal").classList.remove("on") };
+  /* "Recibir avisos de esta obra": cierra y deja la obra ya elegida en el formulario de suscripción */
+  $("#mpart").onclick = function () { $("#modal").classList.remove("on"); $("#s-o").value = p.id };
 }
 /* La landing no usa panel.js: cierra su ventana emergente aquí (clic fuera o Escape) */
 $("#modal").onclick = function (e) { if (e.target === this) this.classList.remove("on") };
@@ -158,16 +153,8 @@ function buscar(f) {
 q.onfocus = q.oninput = function () { buscar(q.value) };
 document.addEventListener("click", function (e) { if (!e.target.closest(".search")) dd.classList.remove("on") });  /* clic fuera: cierra la lista */
 
-/* Pestañas ciudadanas */
-$$(".tabs2 button").forEach(function (b) {
-  b.onclick = function () {
-    $$(".tabs2 button").forEach(function (x) { x.classList.toggle("on", x === b) });
-    $("#sub").classList.toggle("hide", b.dataset.t !== "sub"); $("#ap").classList.toggle("hide", b.dataset.t !== "ap")
-  }
-});
-
 /* Envíos: con servidor se guardan; sin servidor se simulan */
-/* Se envía FormData (multipart) porque el aporte puede incluir una foto. El servidor valida todo de nuevo. */
+/* Se envía FormData (como un formulario normal). El servidor valida todo de nuevo. */
 function enviar(ruta, datos, ok, form) {
   if (!CON_SERVIDOR) { toast(ok + " (simulado: aún sin servidor)"); form.reset(); return }
   api(ruta, { method: "POST", body: datos }).then(function () { toast(ok); form.reset() }).catch(function (e) { toast(e.message || "No se pudo enviar. Intente de nuevo.") })
@@ -177,15 +164,6 @@ $("#sub").onsubmit = function (e) {
   f.append("proyecto", $("#s-o").value); f.append("nombre", $("#s-n").value); f.append("canal", $("#s-c").value); f.append("contacto", $("#s-d").value);
   enviar("/suscripciones", f, "Suscripción registrada", this)
 };
-$("#ap").onsubmit = function (e) {
-  e.preventDefault(); var fl = $("#a-f").files[0];
-  if (!$("#a-x").value.trim() && !fl) { toast("Escriba un comentario o adjunte una foto"); return }
-  if (fl && fl.size > 5e6) { toast("La foto supera 5 MB"); return }  /* mismo límite que el servidor; aquí solo evita subir en vano */
-  var f = new FormData(); f.append("proyecto", $("#a-o").value); f.append("tipo", $("#a-t").value); f.append("texto", $("#a-x").value); f.append("nombre", $("#a-n").value);
-  if (fl) f.append("foto", fl);
-  enviar("/aportes", f, "Aporte recibido; quedará pendiente de revisión", this)
-};
-
 /* Arranque: se pintan primero los datos de ejemplo y, si hay servidor, se reemplazan por los reales */
 pintar();
 if (CON_SERVIDOR) api("/api/resumen").then(function (j) { projects = j.proyectos; $("#nal").textContent = j.monitoreadas; pintar() }).catch(function () { toast("No se pudieron cargar los datos de las obras") });

@@ -95,14 +95,14 @@ def test_c06_y_c02_comparan_en_la_misma_fecha():
 
 
 # ---------- reporte: titular y asunto ----------
-def _d(fotos=0, alertas=(), obs=0, ap=0):
-    return dict(camara=dict(fotos_periodo=fotos, alertas=[]), alertas=list(alertas), observaciones=[{}] * obs, aportes=[{}] * ap)
+def _d(fotos=0, alertas=(), obs=0):
+    return dict(camara=dict(fotos_periodo=fotos, alertas=[]), alertas=list(alertas), observaciones=[{}] * obs)
 
 
 def test_el_titular_dice_si_no_llegaron_datos_en_el_periodo():
     t = reporteria.titular([_d(), _d()], date(2026, 11, 20), date(2026, 11, 26))
     assert t[0].startswith("En el período no llegaron fotos de ninguna de sus 2 obras")
-    assert t[-1] == "No hubo observaciones ni aportes ciudadanos nuevos."
+    assert t[-1] == "No hubo observaciones nuevas."
 
 
 def test_el_titular_cuenta_las_alertas_nuevas_del_periodo():

@@ -64,7 +64,7 @@ td.num,th.num{text-align:right} /* columnas numéricas alineadas a la derecha */
 /* Punto de color de los avisos "Requiere atención" (reemplaza a los emojis: el tipo se ve por el color y se lee en el texto) */
 .pto{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;margin-right:8px;vertical-align:1px;background:var(--mu)}
 .pto.alta{background:var(--al)}.pto.vencida{background:var(--al);box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--al)}
-.pto.camara{background:var(--wa)}.pto.obs{background:var(--pr)}.pto.aporte{background:var(--ok)}.pto.aviso{background:var(--mu)}
+.pto.camara{background:var(--wa)}.pto.obs{background:var(--pr)}.pto.aviso{background:var(--mu)}
 /* Tarjetas con datos viejos (tablero.py, datos_vigentes = false): la antigüedad va primero y los indicadores en gris */
 .vigencia{color:var(--al-t);font-size:13px;font-weight:600}
 .tp.viejo .act-barra,.tp.viejo .barra,.tp.viejo .mini,.proy.viejo .act-barra,.proy.viejo .barras,.proy.viejo .datos-p{filter:grayscale(1);opacity:.55}

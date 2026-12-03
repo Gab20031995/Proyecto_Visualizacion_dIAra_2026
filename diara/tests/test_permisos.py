@@ -45,7 +45,7 @@ def test_contratista_no_ve_el_analisis_de_su_propia_obra(cliente, entrar, contra
     c = cliente()
     assert entrar(c, *contratista)["destino"] == "/contratista"
     assert c.get("/api/auditor/P-001/observaciones").status_code == 404   # P-001 es suya, pero es la vista del auditor
-    assert c.get("/api/auditor/P-001/aportes").status_code == 404
+    assert c.get("/api/auditor/P-001/suscripciones").status_code == 404
     assert c.get("/api/mis-proyectos").status_code == 403
     assert c.get("/api/admin/proyectos").status_code == 403
     assert c.get("/camara/P-001/cualquier.jpg").status_code == 404
@@ -105,3 +105,14 @@ def test_la_galeria_publica_solo_entrega_cuadros_del_timelapse_publico(cliente):
     assert r.status_code == 200 and isinstance(r.json(), list)
     for f in r.json():
         assert f["url"].startswith("/publico/timelapse/") and set(f) == {"url", "obra", "lugar", "fecha", "hora"}
+
+
+def test_sin_aportes_ciudadanos_pero_con_suscripcion(cliente, entrar):
+    """Dic. 2026: se quitaron los aportes ciudadanos (el cliente no quiere auditoría ciudadana en esta etapa).
+    La suscripción a avisos se conserva y el auditor ve cuántas personas la pidieron."""
+    c = cliente()
+    assert c.post("/aportes", data={"proyecto": "P-001", "texto": "hola"}).status_code in (404, 405)
+    assert c.get("/api/aportes?proyecto=P-001").status_code == 404
+    assert c.post("/suscripciones", data={"proyecto": "P-001", "contacto": "persona@ejemplo.cr"}).json() == {"ok": True}
+    entrar(c, *AUDITORA)
+    assert c.get("/api/auditor/P-001/suscripciones").json()["n"] >= 1

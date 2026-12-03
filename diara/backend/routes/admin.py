@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, Fil
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from config import ETL
-from src import store, proyectos, tablero, clima, reporteria, seguimiento, programador, contratacion, contratista, sugerencias
+from src import store, proyectos, tablero, clima, reporteria, seguimiento, programador, contratacion, contratista, sugerencias, fuente_oficial
 from routes.sesion import admin_actual
 
 router = APIRouter(prefix="/api/admin", dependencies=[Depends(admin_actual)])
@@ -161,6 +161,22 @@ async def cargar_contrataciones(archivo: UploadFile = File(...), yo: dict = Depe
     """Carga la plantilla (CSV o Excel). Todo queda "Propuesto" hasta que alguien lo verifique en el panel de la obra."""
     try: return contratacion.cargar(archivo.filename, await archivo.read(), yo["correo"])
     except contratista.ErrorContratista as e: raise HTTPException(400, str(e))   # incluye ErrorContratacion
+
+
+# ---------- Consulta a la fuente oficial de PROERI (src/fuente_oficial.py) ----------
+@router.get("/proyectos/{pid}/fuente-oficial")
+def consultar_fuente_oficial(pid: str, codigo: str | None = None):
+    """Busca la obra en la fuente oficial (solo cuando el admin lo pide) y devuelve la propuesta, sin guardar nada."""
+    if not proyectos.obtener(pid): raise HTTPException(404, "Proyecto no encontrado")
+    try: return fuente_oficial.consultar(pid, codigo)
+    except fuente_oficial.ErrorFuente as e: raise HTTPException(400, str(e))
+
+@router.post("/proyectos/{pid}/fuente-oficial")
+def cargar_fuente_oficial(pid: str, yo: dict = Depends(admin_actual)):
+    """Carga la propuesta recién consultada: queda «Propuesto» hasta que alguien la verifique en el panel de la obra."""
+    if not proyectos.obtener(pid): raise HTTPException(404, "Proyecto no encontrado")
+    try: return fuente_oficial.cargar(pid, yo["correo"])
+    except (fuente_oficial.ErrorFuente, contratista.ErrorContratista) as e: raise HTTPException(400, str(e))
 
 
 # ---------- Usuarios y asignaciones ----------

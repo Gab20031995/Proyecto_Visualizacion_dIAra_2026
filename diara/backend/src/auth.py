@@ -35,7 +35,7 @@ def usuario(token):
     return None
 
 def puede_ver(u, pid):
-    """Acceso a la VISTA DEL AUDITOR de un proyecto (análisis de la IA, observaciones, aportes): el admin ve todo; el
+    """Acceso a la VISTA DEL AUDITOR de un proyecto (análisis de la IA, observaciones): el admin ve todo; el
     auditor, solo lo que tiene asignado. El contratista NUNCA: es la parte fiscalizada y no debe ver el análisis."""
     return u["rol"] == "admin" or (u["rol"] == "auditor" and pid in u["proyectos"])
 

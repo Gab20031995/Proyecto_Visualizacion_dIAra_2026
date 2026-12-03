@@ -93,7 +93,7 @@
     <ol class="proceso aparece">
       <li><h3>Una cámara solar en la obra</h3><p>Un kit de bajo costo, con panel solar, se instala en un punto alto con vista a la construcción.</p></li>
       <li><h3>Las fotos viajan a la nube</h3><p>La cámara toma una foto cada pocos minutos durante la jornada y la envía por la red celular.</p></li>
-      <li><h3>La inteligencia artificial cuenta</h3><p>En cada foto, un modelo detecta personas y vehículos y mide cuánto cambió la escena respecto de la foto anterior.</p></li>
+      <li><h3>La inteligencia artificial cuenta</h3><p>En cada foto, un modelo detecta personas, maquinaria y vehículos y mide cuánto cambió la escena respecto de la foto anterior.</p></li>
       <li><h3>Una persona revisa</h3><p>Un equipo de la Contraloría cruza esas señales con el cronograma, la bitácora de la obra y el clima, y decide qué hay que verificar.</p></li>
     </ol>
     <aside class="limites aparece">
@@ -131,38 +131,28 @@
     <div class="projs" id="projs"></div>
   </section>
 
-  <!-- PARTICIPAR: cómo ayudar y los dos formularios (suscripción y aporte) -->
+  <!-- PARTICIPAR: suscripción a avisos. Los aportes ciudadanos (comentario o foto) se quitaron en dic. 2026: el
+       cliente no quiere auditoría ciudadana en esta etapa. -->
   <section class="bloque dos-col" id="participar">
     <div class="aparece">
       <p class="antetitulo">Espacio ciudadano</p>
-      <h2>Usted también puede aportar</h2>
+      <h2>Siga las obras de su comunidad</h2>
       <p>No necesita crear una cuenta.</p>
       <ol class="pasos">
         <li><b>Consulte</b> la última foto de las obras de su comunidad y la fecha del último dato.</li>
         <li><b>Suscríbase</b> para recibir un aviso breve por WhatsApp o correo cuando haya cambios importantes.</li>
-        <li><b>Aporte</b> un comentario o una foto de lo que ve. Una persona de la Contraloría lo revisa antes de publicarlo.</li>
       </ol>
       <p class="mu">Si lo que quiere presentar es una denuncia, use el canal oficial de denuncias de la Contraloría.</p>
     </div>
     <div class="formularios aparece">
-      <div class="tabs2" role="tablist"><button class="on" data-t="sub" role="tab">Suscribirme</button><button data-t="ap" role="tab">Aportar</button></div>
-      <!-- Dos formularios en pestañas (#sub suscripción, #ap aporte). Los <select class="obras"> los llena landing.js.
-           Se envían a POST /suscripciones y POST /aportes; el aporte queda pendiente hasta que un auditor lo apruebe. -->
+      <!-- Formulario de suscripción. El <select class="obras"> lo llena landing.js; se envía a POST /suscripciones. -->
+      <h3 style="margin-top:0">Recibir avisos de una obra</h3>
       <form id="sub">
         <label for="s-o">Obra</label><select id="s-o" class="obras"></select>
         <label for="s-n">Nombre (opcional)</label><input id="s-n">
         <label for="s-c">Canal</label><select id="s-c"><option>WhatsApp</option><option>Correo</option></select>
         <label for="s-d">Número de WhatsApp (+506) o correo</label><input id="s-d" required>
         <p><button class="pri" type="submit">Suscribirme a avisos</button></p>
-      </form>
-      <form id="ap" class="hide">
-        <label for="a-o">Obra</label><select id="a-o" class="obras"></select>
-        <label for="a-t">Tipo de aporte</label><select id="a-t"><option>Comentario</option><option>Avance observado</option><option>Foto</option></select>
-        <label for="a-x">¿Qué observó?</label><textarea id="a-x"></textarea>
-        <label for="a-f">Foto (opcional, máx. 5 MB)</label><input id="a-f" type="file" accept="image/jpeg,image/png">
-        <label for="a-n">Nombre (opcional)</label><input id="a-n">
-        <p class="mu">Una persona de la Contraloría revisa cada aporte antes de publicarlo. No suba rostros ni datos personales.</p>
-        <p><button class="pri" type="submit">Enviar aporte</button></p>
       </form>
     </div>
   </section>

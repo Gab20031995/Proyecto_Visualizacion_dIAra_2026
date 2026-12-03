@@ -70,8 +70,6 @@ def tarjeta(p, calc=None):
     c = calc or calculos(p); s, r = c["salud"], c["r"]
     x = dict(id=p["id"], nombre=p["nombre"], ubicacion=p["ubicacion"], institucion=p["institucion"], datos=p["datos"],
              estado_obra=p["estado"], imagen=ultima_imagen(p["id"]), ejemplo=proyectos.es_ejemplo(p["id"]))  # estado_obra: administrativo
-    ap = store.aportes(p["id"])
-    x["aportes_pendientes"] = int((ap.estado == "Pendiente").sum()) if len(ap) else 0
     obs = store.listar(p["id"])
     x["obs_abiertas"] = int((obs.estado != "Resuelta").sum()) if len(obs) else 0
     x["camara"] = dict(alertas=len(s["alertas"]), alertas_altas=sum(a["gravedad"] == "ALTA" for a in s["alertas"]),
@@ -96,7 +94,7 @@ def tarjeta(p, calc=None):
 
 def atencion(x):
     """Motivos por los que la obra requiere atención, de más a menos grave: [{nivel, texto, seccion}].
-    nivel: alta | vencida | camara | obs | aporte (mismas clases de punto que .pto en panel.css).
+    nivel: alta | vencida | camara | obs (mismas clases de punto que .pto en panel.css).
     seccion: ancla del panel de la obra (bandeja = bandeja de alertas, arriba del panel)."""
     m, c, v = [], x["camara"], x["avisos"]
     if c["alertas_altas"]:   # S-06: la evidencia dejó de llegar
@@ -111,8 +109,6 @@ def atencion(x):
         m.append(dict(nivel="camara", seccion="bandeja", texto=f"{v['total'] - v['altas']} alerta(s) por revisar"))
     if x["obs_abiertas"]:
         m.append(dict(nivel="obs", seccion="observaciones", texto=f"{x['obs_abiertas']} observación(es) sin resolver"))
-    if x["aportes_pendientes"]:
-        m.append(dict(nivel="aporte", seccion="aportes", texto=f"{x['aportes_pendientes']} aporte(s) ciudadano(s) por revisar"))
     return m
 
 

@@ -1,7 +1,11 @@
-"""Rutas públicas (ciudadanía, sin sesión): resumen de obras, aportes aprobados, suscripciones y envío de aportes.
+"""Rutas públicas (ciudadanía, sin sesión): resumen de obras, galería, time-lapse y suscripción a avisos.
+
+Los aportes ciudadanos (comentarios y fotos) se quitaron en diciembre de 2026: el cliente no quiere auditoría
+ciudadana en esta etapa. Se conserva la suscripción a avisos. Los aportes ya recibidos siguen en la base (tabla aportes)
+pero no se muestran ni se aceptan nuevos.
 
 Las usa frontend/index.html (assets/js/landing.js). Todo lo que se publica aquí debe ser apto para cualquier persona:
-nunca se exponen datos de contacto ni aportes sin aprobar.
+nunca se exponen datos de contacto.
 
 Regla de publicación: lo que la auditoría ESTÁ DETECTANDO no se publica (lo podría ver la empresa fiscalizada antes de
 que el auditor lo revise). Por eso /api/resumen solo entrega el avance general observado y su fecha; nunca el estado
@@ -9,12 +13,9 @@ calculado (atrasada, con retraso...), la brecha, lo previsto, la serie para el g
 La foto de cada obra es la última, en su versión pública: sin los recuadros de detección de la IA (/publico/foto).
 El time-lapse (/api/timelapse) muestra solo las fotos del último día con registro, también en versión pública.
 /api/galeria toma una muestra de esos mismos cuadros de cada obra (carrusel de la portada y fondo del ingreso)."""
-import io
-from fastapi import APIRouter, Form, UploadFile, File, HTTPException, Request
+from fastapi import APIRouter, Form, HTTPException
 from fastapi.responses import FileResponse
-from PIL import Image
-from config import UPLOADS_DIR
-from src import metrics, store, auth, proyectos, imagenes
+from src import metrics, store, proyectos, imagenes
 
 router = APIRouter()
 
@@ -88,26 +89,6 @@ def foto_timelapse(pid: str, archivo: str):
     if not f: raise HTTPException(404)
     return FileResponse(f["ruta"], media_type="image/jpeg", headers={"Cache-Control": "public, max-age=3600"})
 
-@router.get("/api/aportes")
-def aportes_publicos(proyecto: str):
-    """Solo aportes aprobados por un auditor; sin datos de contacto."""
-    ap = store.aportes(proyecto, solo_revisados=True)
-    return [dict(tipo=r.tipo, fecha=r.creada[:10], nombre=r.nombre or "Anónimo", texto=r.texto,
-                 foto=f"/{r.foto}" if r.foto else None) for r in ap.itertuples()]
-
-@router.get("/uploads/{archivo}")
-def foto_aporte(archivo: str, request: Request):
-    """Fotos de aportes: públicas solo si el aporte fue aprobado. Las pendientes solo las ve quien puede abrir la vista
-    del auditor de ESA obra (auditor asignado o admin); nunca un contratista ni otra sesión cualquiera."""
-    ruta = UPLOADS_DIR / archivo
-    # ruta.parent != UPLOADS_DIR evita salir de la carpeta con nombres como "../diara.db"
-    if ruta.parent != UPLOADS_DIR or not ruta.is_file(): raise HTTPException(404)
-    if not store.foto_publica(f"uploads/{archivo}"):
-        u = auth.usuario(request.cookies.get(auth.COOKIE, ""))
-        obra = store.proyecto_de_foto(f"uploads/{archivo}")
-        if not (u and obra and auth.puede_ver(u, obra)): raise HTTPException(404)  # 404 y no 403: no se confirma que exista
-    return FileResponse(ruta)
-
 def _proyecto(pid):
     """Valida que el proyecto exista (los formularios envían el id)."""
     if not proyectos.obtener(pid): raise HTTPException(400, "Proyecto no válido")
@@ -119,19 +100,3 @@ def suscribir(proyecto: str = Form(...), contacto: str = Form(...), nombre: str 
     if not contacto.strip(): raise HTTPException(400, "Contacto requerido")
     if canal not in ("WhatsApp", "Correo"): raise HTTPException(400, "Canal no válido")
     store.suscribir(_proyecto(proyecto), nombre, canal, contacto.strip()); return {"ok": True}
-
-@router.post("/aportes")
-async def aportar(proyecto: str = Form(...), tipo: str = Form("Comentario"), texto: str = Form(""),
-                  nombre: str = Form(""), contacto: str = Form(""), foto: UploadFile | None = File(None)):
-    """Aporte ciudadano (texto y/o foto). Queda 'Pendiente' hasta que un auditor lo apruebe en el panel del proyecto."""
-    _proyecto(proyecto); ruta = None
-    if foto and foto.filename:
-        if foto.content_type not in ("image/jpeg", "image/png"): raise HTTPException(400, "Solo JPG o PNG")
-        data = await foto.read()
-        if len(data) > 5_000_000: raise HTTPException(400, "La foto supera 5 MB")
-        # verify() comprueba que el contenido sea realmente una imagen (no basta con el content_type que manda el navegador)
-        try: Image.open(io.BytesIO(data)).verify()
-        except Exception: raise HTTPException(400, "El archivo no es una imagen válida")
-        ruta = store.guardar_foto(foto.filename, data)
-    if not texto.strip() and not ruta: raise HTTPException(400, "Escriba un comentario o adjunte una foto")
-    store.add_aporte(proyecto, tipo, nombre, contacto, texto.strip(), ruta); return {"ok": True}

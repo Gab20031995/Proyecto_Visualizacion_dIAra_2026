@@ -234,12 +234,12 @@ def _portada(r):
     if T["atrasados"] is not None: items.append(("Atrasados", T["atrasados"], ok(T["atrasados"])))   # None: ninguna obra mide avance
     items += [("Alertas de gravedad alta", T["alertas_altas"], ok(T["alertas_altas"])), ("Alertas vencidas", T["alertas_vencidas"], ok(T["alertas_vencidas"])),
               ("Cámaras con alertas", T["camaras_con_alertas"], ok(T["camaras_con_alertas"])),
-              ("Observaciones abiertas", T["obs_abiertas"], None), ("Aportes por revisar", T["aportes_pendientes"], AMBAR if T["aportes_pendientes"] else None)]
+              ("Observaciones abiertas", T["obs_abiertas"], None)]
     e.append(_kpis(items))
     g = _grafico_portada(r["proyectos"], r.get("vigencia_dias", 3))
     if g: e += [P("Cómo están sus obras", "h2"), g]   # VIS-06: comparación visual antes de la tabla
     e.append(P("Resumen ejecutivo", "h2"))
-    filas = [["Proyecto", "Estado", "Avance prev. / obs.", "Último dato", "Alertas", "Cámara", "Obs. abiertas", "Aportes por revisar"]]
+    filas = [["Proyecto", "Estado", "Avance prev. / obs.", "Último dato", "Alertas", "Cámara", "Obs. abiertas"]]
     for p in r["proyectos"]:
         k = p["kpis"]; v = p["avisos"]
         avance = f"{k['previsto']}% / {k['observado']}%" if k and k["observado"] is not None else "Sin medir"
@@ -248,9 +248,9 @@ def _portada(r):
         filas.append([Paragraph(f"<b>{t(p['nombre'])}</b><br/><font color='#5b6b7a' size='7'>{t(p['ubicacion'])} - {t(p['institucion'])}</font>", E["cel"]),
                       _estado(p), avance, ultimo,
                       Paragraph(f"{v['total']}" + (f" <font color='{_hex(ROJO)}'>({v['altas']} alta{'s' if v['altas'] > 1 else ''})</font>" if v["altas"] else ""), E["cel"]),
-                      _celda_camara(p["camara"]), p["obs_abiertas"], p["aportes_pendientes"]])
+                      _celda_camara(p["camara"]), p["obs_abiertas"]])
     # Anchos medidos para que ningún encabezado se corte a mitad de palabra
-    e.append(_tabla(filas, [3.6 * cm, 2.0 * cm, 2.3 * cm, 1.9 * cm, 1.9 * cm, 1.8 * cm, 1.7 * cm, ANCHO - 15.2 * cm]))
+    e.append(_tabla(filas, [ANCHO - 11.6 * cm, 2.0 * cm, 2.3 * cm, 1.9 * cm, 1.9 * cm, 1.8 * cm, 1.7 * cm]))
     e.append(P("Requiere atención", "h2"))
     e += [P(f"- {x}") for x in r["atencion"]] or [P("Sin asuntos pendientes.")]
     e += [Spacer(1, 10), P("Cómo leer este reporte: el avance observado es una estimación de la IA a partir de las imágenes de la cámara; "
@@ -325,7 +325,7 @@ def _proyecto(p):
     e.append(P("Alertas de la obra", "h2"))
     e.append(_tabla_alertas(p["alertas"]) if p["alertas"] else P("Sin alertas activas."))
     e += _camara(p["camara"])
-    # Clima, observaciones y aportes: las secciones sin contenido se resumen en UNA línea (Cairo, P6: no gastar
+    # Clima y observaciones: las secciones sin contenido se resumen en UNA línea (Cairo, P6: no gastar
     # espacio en "sin datos"; antes ocupaban media página por obra)
     c, vacias = p["clima"], []
     if c["dias"]:
@@ -339,11 +339,6 @@ def _proyecto(p):
         e.append(_tabla([["Fecha", "Estado", "Observación", "Autor"]] + [[o["fecha"], o["estado"], o["texto"], o["autor"]] for o in p["observaciones"]],
                         [2.0 * cm, 3.0 * cm, ANCHO - 9.2 * cm, 4.2 * cm]))
     else: vacias.append("observaciones del auditor")
-    if p["aportes"]:
-        e.append(P("Aportes ciudadanos del período", "h2"))
-        e.append(_tabla([["Fecha", "Tipo", "Aporte", "Estado"]] + [[a["fecha"], a["tipo"], a["texto"], a["estado"]] for a in p["aportes"]],
-                        [2.0 * cm, 2.6 * cm, ANCHO - 7.0 * cm, 2.4 * cm]))
-    else: vacias.append("aportes ciudadanos")
     if vacias:
         e += [Spacer(1, 8), P("En el período no hubo " + (", ".join(vacias[:-1]) + " ni " + vacias[-1] if len(vacias) > 1 else vacias[0]) + ".", "mu")]
     return e

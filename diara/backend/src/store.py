@@ -14,12 +14,12 @@ Cómo funciona:
 Para producción con varios servidores, migrar a PostgreSQL (SQLite no se comparte entre instancias)."""
 import sqlite3, re, time, hashlib, hmac, secrets, json, pandas as pd
 from contextlib import closing
-from config import DB_PATH, DATA_DIR, UPLOADS_DIR, ADMIN_EMAIL, ADMIN_PASS, AUDITOR_DEMO
+from config import DB_PATH, DATA_DIR, ADMIN_EMAIL, ADMIN_PASS, AUDITOR_DEMO
 
 # ---------- esquema ----------
 # Tablas (resumen; el detalle de columnas está en el SQL de abajo):
 #   observaciones            notas del auditor por proyecto (fecha de la evidencia, estado, alerta e imagen relacionadas)
-#   aportes                  aportes ciudadanos (texto/foto); estado Pendiente -> Revisado (publicado) o Descartado
+#   aportes                  aportes ciudadanos (EN DESUSO desde dic. 2026: se conserva lo recibido; ya no se muestra ni se aceptan nuevos)
 #   suscripciones            ciudadanos que piden avisos de una obra (WhatsApp o correo)
 #   usuarios                 cuentas (rol admin|auditor|contratista), clave con PBKDF2, frecuencia del reporte por correo;
 #                            empresa y teléfono se usan para las cuentas de la empresa ejecutora (contratista)
@@ -106,6 +106,9 @@ CREATE TABLE IF NOT EXISTS contrataciones(id INTEGER PRIMARY KEY AUTOINCREMENT, 
 -- "fecha de fin que se corre" (fase 2, con las copias semanales de E-Reporting)
 CREATE TABLE IF NOT EXISTS contrataciones_cambios(id INTEGER PRIMARY KEY AUTOINCREMENT, contratacion_id INTEGER NOT NULL,
   campo TEXT, antes TEXT, despues TEXT, metodo TEXT, usuario TEXT, fecha TEXT DEFAULT CURRENT_TIMESTAMP);
+-- Avance físico que reporta la fuente oficial (src/fuente_oficial.py, capa 7 de PROERI), por fecha de reporte
+CREATE TABLE IF NOT EXISTS contrataciones_avances(id INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL, codigo_obra TEXT NOT NULL,
+  fecha TEXT NOT NULL, avance REAL, estado TEXT, fuente TEXT, consultado TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(project_id, codigo_obra, fecha));
 -- Historial de cambios de estado de las obras (quién, cuándo y por qué)
 CREATE TABLE IF NOT EXISTS proyectos_historial(id INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL, estado_anterior TEXT,
   estado_nuevo TEXT NOT NULL, motivo TEXT, usuario TEXT, fecha TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -401,37 +404,7 @@ def listar(pid):
     """Observaciones de un proyecto, más recientes primero."""
     return _df("SELECT * FROM observaciones WHERE project_id=? ORDER BY id DESC", (pid,))
 
-# ---------- aportes ciudadanos y suscripciones ----------
-def guardar_foto(nombre, data):
-    """Guarda la foto en data/uploads y devuelve la ruta relativa a data/ (ej. 'uploads/123_foto.jpg')."""
-    # El nombre original se limpia (solo caracteres seguros) y se le antepone la hora para no pisar archivos
-    nombre = f"{int(time.time())}_{re.sub(r'[^A-Za-z0-9._-]', '_', nombre)}"
-    (UPLOADS_DIR / nombre).write_bytes(data); return f"uploads/{nombre}"
-
-def add_aporte(pid, tipo, nombre, contacto, texto, foto=None):
-    _q("INSERT INTO aportes(project_id,tipo,nombre,contacto,texto,foto) VALUES(?,?,?,?,?,?)",
-       (pid, tipo, nombre, contacto, texto, foto))
-
-def aportes(pid=None, solo_revisados=False):
-    """Aportes (de un proyecto o de todos). solo_revisados=True: solo los publicados."""
-    w, a = [], []
-    if pid: w.append("project_id=?"); a.append(pid)
-    if solo_revisados: w.append("estado='Revisado'")
-    return _df("SELECT * FROM aportes" + (" WHERE " + " AND ".join(w) if w else "") + " ORDER BY id DESC", a)
-
-def foto_publica(ruta):
-    """True si la foto pertenece a un aporte ya aprobado (las pendientes solo las ve el auditor)."""
-    return not _df("SELECT 1 FROM aportes WHERE foto=? AND estado='Revisado'", (ruta,)).empty
-
-def proyecto_de_foto(ruta):
-    """Obra a la que pertenece la foto de un aporte (para validar quién puede verla mientras está pendiente)."""
-    f = _filas("SELECT project_id FROM aportes WHERE foto=?", (ruta,))
-    return f[0]["project_id"] if f else None
-
-def set_aporte(pid, i, estado):
-    """Devuelve True si el aporte existía en ese proyecto."""
-    return _q("UPDATE aportes SET estado=? WHERE id=? AND project_id=?", (estado, i, pid)).rowcount > 0
-
+# ---------- suscripciones a avisos (sitio público) ----------
 def suscribir(pid, nombre, canal, contacto):
     _q("INSERT INTO suscripciones(project_id,nombre,canal,contacto) VALUES(?,?,?,?)", (pid, nombre, canal, contacto))
 

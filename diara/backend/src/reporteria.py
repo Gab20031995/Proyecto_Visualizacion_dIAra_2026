@@ -201,13 +201,13 @@ def _ficha(p):
     return f
 
 def datos_proyecto(p, desde, hasta):
-    """Todo lo de un proyecto que va al PDF. Los indicadores son al último dato disponible; observaciones, aportes y
+    """Todo lo de un proyecto que va al PDF. Los indicadores son al último dato disponible; observaciones y
     clima se filtran por el período (las observaciones sin resolver se incluyen siempre)."""
     # Un solo cálculo por obra (tablero.calculos, en caché): tarjeta, alertas, salud de la cámara y resumen
     pid = p["id"]; calc = tablero.calculos(p); salud = calc["salud"]; tj = tablero.tarjeta(p, calc); al = calc["alertas_obra"]
     x = dict(id=pid, nombre=p["nombre"], ubicacion=p["ubicacion"], institucion=p["institucion"],
              estado=tj.get("estado") or p["estado"], kpis=None, alertas=al, n_alertas=len(al), n_altas=sum(a["gravedad"] == "ALTA" for a in al),
-             resumen_ia=[], serie=[], obs_abiertas=tj["obs_abiertas"], aportes_pendientes=tj["aportes_pendientes"],
+             resumen_ia=[], serie=[], obs_abiertas=tj["obs_abiertas"],
              avisos=tj["avisos"], atencion=tj["atencion"], datos_dias=tj["datos_dias"], datos_vigentes=tj["datos_vigentes"],
              texto_atencion=tablero.texto_atencion(tj))
     x["ficha"] = _ficha(p)
@@ -233,15 +233,12 @@ def datos_proyecto(p, desde, hasta):
     obs = store.listar(pid).fillna("")
     x["observaciones"] = [dict(fecha=date.fromisoformat(o.fecha[:10]).strftime("%d/%m/%Y") if o.fecha else "-", estado=o.estado, texto=o.texto, autor=o.autor)
                           for o in obs.itertuples() if _en(o.creada, desde, hasta) or _en(o.fecha, desde, hasta) or o.estado != "Resuelta"][:15]
-    ap = store.aportes(pid).fillna("")
-    x["aportes"] = [dict(fecha=a.creada[:10], tipo=a.tipo, texto=a.texto or "(foto sin texto)", estado="Publicado" if a.estado == "Revisado" else a.estado)
-                    for a in ap.itertuples() if _en(a.creada, desde, hasta)][:15]
     im = imagenes.listar(pid, 1)
     x["imagen"] = None
     if im:
         ruta = proyectos.carpeta(pid) / "camara" / im[0]["archivo"]
         if ruta.is_file():
-            det = "" if im[0].get("personas") is None else f" - {im[0]['personas']} persona(s), {'con' if im[0]['maquinaria'] else 'sin'} vehículos en la obra"
+            det = "" if im[0].get("personas") is None else f" - {im[0]['personas']} persona(s), {'con' if im[0]['maquinaria'] else 'sin'} maquinaria o vehículos en la obra"
             x["imagen"] = dict(ruta=str(ruta), pie=f"Cámara {p.get('camara') or ''} - {im[0]['fecha']} {im[0]['hora']}{det}")
     return x
 
@@ -261,7 +258,6 @@ def preparar(u, frecuencia, hoy=None, solo=None):
                sin_datos_recientes=sum(1 for d in datos if not d["datos_vigentes"]),
                alertas=sum(d["avisos"]["total"] for d in datos), alertas_altas=sum(d["avisos"]["altas"] for d in datos),
                alertas_vencidas=sum(d["avisos"]["vencidas"] for d in datos), obs_abiertas=sum(d["obs_abiertas"] for d in datos),
-               aportes_pendientes=sum(d["aportes_pendientes"] for d in datos),
                camaras_con_alertas=sum(1 for d in datos if d["camara"]["n_alertas"]))
     return dict(titulo=TITULOS[frecuencia], frecuencia=frecuencia, desde=desde, hasta=hasta, periodo_txt=periodo_txt(desde, hasta), plantilla=ajustes(),
                 emitido_txt=hoy.strftime("%d/%m/%Y"), usuario=u, proyectos=datos, totales=tot,
@@ -282,8 +278,7 @@ def titular(datos, desde, hasta):
     if nuevas: out.append(f"{len(nuevas)} alerta(s) nueva(s) en el período ({sum(a['gravedad'] == 'ALTA' for a in nuevas)} de gravedad alta).")
     elif todas: out.append("No hubo alertas nuevas en el período.")
     if venc: out.append(f"{venc} alerta(s) llevan más de {UMBRALES['plazo_atencion_dias']} días sin atender.")
-    obs = sum(len(d["observaciones"]) for d in datos); ap = sum(len(d["aportes"]) for d in datos)
-    if not obs and not ap: out.append("No hubo observaciones ni aportes ciudadanos nuevos.")
+    if not sum(len(d["observaciones"]) for d in datos): out.append("No hubo observaciones nuevas.")
     return out
 
 def asunto(T):
@@ -341,7 +336,7 @@ def _celdas(T):
     """Indicadores del correo (mismos que la portada del PDF)."""
     return [("Proyectos", T["proyectos"]), ("Sin datos recientes", T["sin_datos_recientes"]), ("Alertas altas", T["alertas_altas"]),
             ("Alertas vencidas", T["alertas_vencidas"]), ("Cámaras con alertas", T["camaras_con_alertas"]),
-            ("Obs. abiertas", T["obs_abiertas"]), ("Aportes por revisar", T["aportes_pendientes"])]
+            ("Obs. abiertas", T["obs_abiertas"])]
 
 def _html(u, r):
     """Versión HTML del correo (estilos en línea, que es lo que respetan los clientes de correo). Indicadores en dos

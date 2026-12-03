@@ -2,13 +2,17 @@
 <!--
   Panel de un proyecto (ruta /proyecto?p=ID). Lo usan auditores (solo sus proyectos asignados) y administradores (todos).
   Una sola página con scroll; el menú de arriba (.subnav) marca la sección visible (panel.js: seguirScroll).
-  Secciones: Resumen · Imágenes · Cámara · Empresa ejecutora · Clima · Calendario y observaciones · Registros · Aportes ciudadanos.
+  Secciones: Resumen · Imágenes · Cámara · Empresa ejecutora · Contratación · Clima · Calendario y observaciones · Registros.
+  Para no abrumar (revisión con el profesor, dic. 2026): solo el Resumen está abierto al entrar. Las demás secciones son
+  plegables (.plegable): muestran su título y una línea de síntesis con el hallazgo principal (sintesis()), y cada persona
+  abre las que necesita; las que deja abiertas se recuerdan en su navegador (plegar(), localStorage "diara.secciones").
+  Los aportes ciudadanos se quitaron (el cliente no quiere auditoría ciudadana en esta etapa); queda la suscripción.
   "Cámara" (Salud de la cámara) muestra qué fotos llegaron, cuándo y con qué calidad, los cambios de encuadre y las
   alertas S-xx (GET /api/auditor/{pid}/salud-camara; reglas en backend/src/salud_camara.py). Se ve también sin datos de IA.
   Las observaciones del auditor se anotan y consultan desde el calendario en ventanas emergentes (formObs, listaObs).
   Cada alerta (A-xx, C-xx, S-xx) tiene un estado de gestión: "Gestionar" abre gestionarAlerta() y "Historial de alertas"
   lista también las descartadas y las que ya no se detectan (/api/auditor/{pid}/alertas; backend/src/ciclo_alertas.py).
-  Para no saturar la vista: Imágenes está plegada (plegar()), el calendario muestra un mes a la vez,
+  Además, el calendario muestra un mes a la vez,
   el detalle del día muestra una foto a la vez (visor) y Registros muestra los últimos 7 días (con botones para ver más).
   "Empresa ejecutora" muestra lo que DECLARA el contratista (cronograma, bitácora, costos) cruzado con lo que OBSERVA la IA
   (GET /api/auditor/{pid}/contratista; reglas en backend/src/contratista.py).
@@ -51,8 +55,19 @@
 .dia{position:relative}.dia.con-obs::after{content:"";position:absolute;right:5px;bottom:5px;width:7px;height:7px;border-radius:50%;background:var(--pr)}
 /* Ventanas de observaciones (formObs, listaObs) */
 .obs-foto{display:flex;gap:10px;align-items:center;margin:4px 0 6px}.obs-foto img{width:120px;border-radius:var(--radio)}
-/* Secciones plegables (Imágenes): !important porque .grid/.galeria fijan display y anularían [hidden] */
+/* Secciones plegables: el título es un botón con flecha y debajo va una línea de síntesis (el hallazgo principal).
+   Cerrada, la sección solo muestra eso; la descripción larga (.desc) aparece al abrirla. */
 .cuerpo[hidden]{display:none!important}
+.plegable>.tit h2 .pliegue{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:12px}
+.plegable>.tit h2 .pliegue:hover{color:var(--pr)}
+.pliegue::after{content:"";flex:none;width:9px;height:9px;border-right:2.5px solid var(--mu);border-bottom:2.5px solid var(--mu);transform:translateY(-4px) rotate(45deg);transition:transform .15s}
+.pliegue[aria-expanded="true"]::after{transform:translateY(2px) rotate(-135deg)}
+.pliegue:focus-visible{outline:2px solid var(--pr);outline-offset:4px;border-radius:4px}
+.sintesis{margin:4px 0 0;font-size:15px;cursor:pointer}.sintesis.mal{color:var(--al-t)}
+.plegable:not(.abierta)>.tit .desc{display:none}
+.plegable:not(.abierta)>.tit{margin-bottom:0}
+.plegable:not(.abierta){padding-bottom:14px}
+.pista{margin:14px 0 0;font-size:13.5px}
 /* Calendario de un mes con navegación */
 .cal-nav{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
 .cal-nav select{width:auto;flex:1;text-align:center;text-transform:capitalize;font-weight:600}
@@ -91,7 +106,8 @@
 .evid-tira figcaption{font-size:11.5px;color:var(--mu)}
 /* Datos viejos: los indicadores describen el pasado; en gris salvo la antigüedad (tono "mal") */
 .kpis.viejo .kpi:not(.mal) b{color:var(--mu)}
-.viejo-graf{filter:grayscale(1);opacity:.6}
+/* Gráfico con datos viejos: conserva sus colores (en gris la leyenda no se podía leer) y lleva un aviso arriba */
+.aviso-viejo{margin:0 0 10px;padding:7px 10px;border-radius:var(--radio);background:#d645451a;border-left:3px solid var(--al);font-size:13px;color:var(--tx)}
 .st-sindet{background:#8a94a02e;border-color:#8a94a0;border-style:dashed}  /* VIS-07: borde punteado; con deuteranopía su gris se confunde con el verde de "actividad normal" */
 .st-noapta{background:repeating-linear-gradient(45deg,#e0a1002e 0 4px,transparent 4px 8px);border-color:#e0a10080}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;border:1px solid var(--bd)}
@@ -155,11 +171,11 @@ tr.contradice td{background:#d645450f}
 </header>
 <div class="subnav" role="navigation" aria-label="Secciones del panel"><div class="in">
   <a href="#resumen">Resumen</a><a href="#imagenes">Imágenes</a><a href="#camara">Cámara</a><a href="#empresa">Empresa ejecutora</a><a href="#contratacion">Contratación</a><a href="#clima">Clima</a>
-  <a href="#calendario">Calendario y observaciones</a><a href="#registros">Registros</a><a href="#aportes">Aportes ciudadanos</a>
+  <a href="#calendario">Calendario y observaciones</a><a href="#registros">Registros</a>
 </div></div>
 
 <main id="contenido">
-  <!-- RESUMEN -->
+  <!-- RESUMEN: lo único abierto al entrar. Estado, indicadores, alertas (las 3 más graves) y el gráfico principal. -->
   <section class="bloque" id="resumen">
     <div class="card estado-obra">
       <div><span id="estado"></span><p class="frase" id="frase">Cargando…</p><div class="mu" id="obra-meta"></div></div>
@@ -167,34 +183,35 @@ tr.contradice td{background:#d645450f}
     </div>
     <div class="kpis sec" id="kpis"></div>
     <!-- BANDEJA DE ALERTAS: todas las de la obra en un solo lugar (obra, empresa, contratación y cámara), de más a
-         menos grave. Cada sección conserva su propio detalle; aquí está el panorama (Cairo / Shneiderman). -->
+         menos grave. Muestra las 3 más graves; el botón despliega el resto (pintarBandeja). -->
     <div class="card sec" id="bandeja"><div class="tit" style="margin-bottom:6px"><div><h3 style="margin:0">Alertas</h3><p class="mu" id="bandeja-sub" style="margin:2px 0 0"></p></div>
       <button class="sm" data-historial-alertas>Historial de alertas</button></div><div id="alertas"></div>
       <p class="mu" style="margin:8px 0 0">Una alerta indica necesidad de revisión, no prueba automática de incumplimiento.</p></div>
-    <div class="tit sec" style="margin-bottom:8px"><h3 style="margin:0">Última imagen de cada día</h3><a class="link" href="#imagenes">Ver todas ↓</a></div>
+    <div class="grid g2 sec">
+      <div class="card"><h3 id="graf-tit">Avance previsto vs. observado</h3><p class="que-graf" id="graf-que"></p><div id="graf"></div></div>
+      <div class="card"><h3>Resumen de la IA</h3><ul class="ia" id="ia"></ul>
+        <p class="mu" style="margin:10px 0 0">Generado a partir de las detecciones, el cronograma y el clima. Es un apoyo: valide con las imágenes.</p>
+        <p style="margin:8px 0 0;font-size:13.5px" id="ia-precision"></p></div>
+    </div>
+    <p class="mu pista">El resto del detalle está en las secciones de abajo: abra solo las que necesite. Las que deje abiertas se recuerdan la próxima vez.</p>
+  </section>
+
+  <!-- IMÁGENES: última foto de cada día, antes y después (sin IA) y las últimas capturas con las detecciones -->
+  <section class="bloque plegable" id="imagenes">
+    <div class="tit"><div><h2>Imágenes</h2><p class="sintesis" id="sin-imagenes">Cargando…</p>
+      <p class="mu desc">Capturas de la cámara con las detecciones de la IA. Recuadro rojo = confianza baja.</p></div></div>
+    <h3 style="margin:0 0 8px">Última imagen de cada día</h3>
     <div class="galeria tira" id="ultimas"></div>
     <div class="card sec" id="antes-despues"><div class="tit" style="margin-bottom:6px"><h3 id="ad-tit" style="margin:0">Antes y después</h3>
       <span class="fila" id="ad-opciones"><button class="sm" data-ad="7">1 semana</button><button class="sm" data-ad="30">1 mes</button><button class="sm" data-ad="0">Desde el inicio</button></span></div>
       <p class="que-graf">Dos fotos de la cámara a la misma hora del día, para ver el cambio sin depender de la IA</p><div id="ad-fotos"></div></div>
-    <div class="grid g2 sec">
-      <div class="card"><h3>Resumen de la IA</h3><ul class="ia" id="ia"></ul>
-        <p class="mu" style="margin:10px 0 0">Generado a partir de las detecciones, el cronograma y el clima. Es un apoyo: valide con las imágenes.</p>
-        <p style="margin:8px 0 0;font-size:13.5px" id="ia-precision"></p></div>
-      <div class="card"><h3 id="graf-tit">Avance previsto vs. observado</h3><p class="que-graf" id="graf-que"></p><div id="graf"></div></div>
-    </div>
-  </section>
-
-  <!-- IMÁGENES -->
-  <!-- Plegada por defecto (son muchas fotos): se despliega con el botón o al llegar desde un enlace (ver plegar()) -->
-  <section class="bloque" id="imagenes">
-    <div class="tit"><div><h2>Imágenes <span class="mu" id="img-n"></span></h2><p class="mu">Capturas de la cámara con las detecciones de la IA. Recuadro rojo = confianza baja.</p></div>
-      <button class="sm" data-plegar="imagenes" aria-expanded="false" aria-controls="img-cuerpo">Mostrar ▾</button></div>
-    <div class="cuerpo" id="img-cuerpo" hidden><div class="galeria" id="galeria"></div></div>
+    <details class="sec" id="img-todas"><summary style="cursor:pointer;font-weight:600">Últimas capturas con las detecciones <span class="mu" id="img-n"></span></summary>
+      <div class="galeria" id="galeria" style="margin-top:8px"></div></details>
   </section>
 
   <!-- SALUD DE LA CÁMARA: qué fotos llegaron, cuándo y con qué calidad (ítems EDA-01 y ALE-03 del backlog) -->
-  <section class="bloque" id="camara">
-    <div class="tit"><div><h2>Salud de la cámara</h2><p class="mu">Qué fotos llegaron, cuándo y con qué calidad. Una alerta de cámara indica que la evidencia se está perdiendo o cambió; no dice nada del avance de la obra.</p></div></div>
+  <section class="bloque plegable" id="camara">
+    <div class="tit"><div><h2>Salud de la cámara</h2><p class="sintesis" id="sin-camara">Cargando…</p><p class="mu desc">Qué fotos llegaron, cuándo y con qué calidad. Una alerta de cámara indica que la evidencia se está perdiendo o cambió; no dice nada del avance de la obra.</p></div></div>
     <div class="kpis" id="cam-kpis"><p class="vacio-msg">Cargando…</p></div>
     <div class="card sec"><div class="tit" style="margin-bottom:6px"><h3 style="margin:0">Alertas de la cámara</h3><button class="sm" data-historial-alertas>Historial de alertas</button></div><div id="cam-alertas"></div></div>
     <!-- VIS-03: tres capas con el mismo eje de días. Arriba, cuántas fotos llegaron (barras: comparación precisa con las
@@ -228,8 +245,8 @@ tr.contradice td{background:#d645450f}
        (formObs() y listaObs() en el script), porque cada observación pertenece a un día de evidencia. -->
 
   <!-- EMPRESA EJECUTORA: lo que declara el contratista frente a lo que observa la IA -->
-  <section class="bloque" id="empresa">
-    <div class="tit"><div><h2>Empresa ejecutora</h2><p class="mu" id="e-meta">Cronograma, bitácora y costos que carga el contratista, comparados con lo que registra la cámara y el clima real.</p></div></div>
+  <section class="bloque plegable" id="empresa">
+    <div class="tit"><div><h2>Empresa ejecutora</h2><p class="sintesis" id="sin-empresa">Cargando…</p><p class="mu desc" id="e-meta">Cronograma, bitácora y costos que carga el contratista, comparados con lo que registra la cámara y el clima real.</p></div></div>
     <div class="kpis" id="e-kpis"></div>
     <div class="grid g2 sec">
       <div class="card"><h3 id="e-graf-tit">Avance: planificado, reportado y observado</h3><p class="que-graf">Avance planificado, reportado y observado</p><div id="e-graf"></div></div>
@@ -246,16 +263,16 @@ tr.contradice td{background:#d645450f}
   </section>
 
   <!-- CONTRATACIÓN: datos oficiales del procedimiento (src/contratacion.py) -->
-  <section class="bloque" id="contratacion">
-    <div class="tit"><div><h2>Contratación</h2><p class="mu">Quién ganó la obra, por cuánto y con qué plazo, según las fuentes oficiales (E-PROERI, SICOP, MEP, CONAVI).
+  <section class="bloque plegable" id="contratacion">
+    <div class="tit"><div><h2>Contratación</h2><p class="sintesis" id="sin-contratacion">Cargando…</p><p class="mu desc">Quién ganó la obra, por cuánto y con qué plazo, según las fuentes oficiales (E-PROERI, SICOP, MEP, CONAVI).
       Lo cargado queda <b>propuesto</b> hasta que una persona lo revise contra sus fuentes; solo lo <b>verificado</b> genera alertas.</p></div></div>
     <div class="card sec" id="k-alertas-card" hidden><h3>Alertas de contratación</h3><div id="k-alertas"></div></div>
     <div class="card sec" id="k-procesos"><p class="vacio-msg">Cargando…</p></div>
   </section>
 
   <!-- CLIMA -->
-  <section class="bloque" id="clima">
-    <div class="tit"><div><h2>Clima</h2><p class="mu">Sirve para distinguir inactividad justificada por lluvia. Datos reales de modelos meteorológicos (Google Weather, Open-Meteo, Meteoblue, Meteosource), consolidados por día.</p></div></div>
+  <section class="bloque plegable" id="clima">
+    <div class="tit"><div><h2>Clima</h2><p class="sintesis" id="sin-clima">Cargando…</p><p class="mu desc">Sirve para distinguir inactividad justificada por lluvia. Datos reales de modelos meteorológicos (Google Weather, Open-Meteo, Meteoblue, Meteosource), consolidados por día.</p></div></div>
     <div class="grid g2">
       <div class="card" id="clima-actual"><h3>Ahora en la obra</h3><p class="vacio-msg">Cargando…</p></div>
       <div class="card"><h3>Pronóstico</h3><div id="clima-pron"><p class="vacio-msg">Cargando…</p></div></div>
@@ -284,8 +301,8 @@ tr.contradice td{background:#d645450f}
   </section>
 
   <!-- CALENDARIO Y OBSERVACIONES: cada día muestra su registro, sus fotos (visor) y sus observaciones (ventanas emergentes) -->
-  <section class="bloque" id="calendario">
-    <div class="tit"><div><h2>Calendario y observaciones</h2><p class="mu">Seleccione un día para ver su registro, sus imágenes y sus observaciones. Los días con observaciones llevan un punto. Las observaciones quedan en el expediente y se incluyen en el reporte.</p></div>
+  <section class="bloque plegable" id="calendario">
+    <div class="tit"><div><h2>Calendario y observaciones</h2><p class="sintesis" id="sin-calendario">Cargando…</p><p class="mu desc">Seleccione un día para ver su registro, sus imágenes y sus observaciones. Los días con observaciones llevan un punto. Las observaciones quedan en el expediente y se incluyen en el reporte.</p></div>
       <button id="ver-obs">Observaciones</button></div>
     <div class="leg" id="cal-leg" style="margin:0 0 12px"></div>
     <div class="grid g2">
@@ -301,8 +318,8 @@ tr.contradice td{background:#d645450f}
   </section>
 
   <!-- REGISTROS -->
-  <section class="bloque" id="registros">
-    <div class="tit"><div><h2>Registros diarios</h2><p class="mu">Recursos detectados por la IA, clima y avance. Clic en una fila para verla en el calendario.</p></div>
+  <section class="bloque plegable" id="registros">
+    <div class="tit"><div><h2>Registros diarios</h2><p class="sintesis" id="sin-registros">Cargando…</p><p class="mu desc">Recursos detectados por la IA, clima y avance. Clic en una fila para verla en el calendario.</p></div>
       <div class="fila"><a class="btn sm" id="dl-pdf2">PDF</a><a class="btn sm" id="dl-xlsx">Excel</a></div></div>
     <label class="check" style="border:0;padding:0 0 10px"><input type="checkbox" id="solo-reg" checked> Solo días con registro</label>
     <div class="tabla"><table id="tabla"></table></div>
@@ -310,12 +327,6 @@ tr.contradice td{background:#d645450f}
     <div class="fila" id="reg-mas" style="margin-top:10px;align-items:center"></div>
   </section>
 
-  <!-- APORTES CIUDADANOS -->
-  <section class="bloque" id="aportes" style="padding-bottom:40px">
-    <div class="tit"><div><h2>Aportes ciudadanos</h2><p class="mu" id="ap-meta"></p></div>
-      <select id="ap-filtro" style="width:auto"><option value="Pendiente">Pendientes</option><option value="Revisado">Publicados</option><option value="Descartado">Descartados</option><option value="">Todos</option></select></div>
-    <div id="ap-lista" class="grid"></div>
-  </section>
 </main>
 
 <div class="modal" id="modal"><div class="card" id="mbody"></div></div>
@@ -327,10 +338,10 @@ tr.contradice td{background:#d645450f}
 /* Estado de la página (lo que respondió la API), para no volver a pedirlo al cambiar de vista:
      pid       proyecto abierto            resumen   /resumen        imagenes  /imagenes
      diario    /diario (registros + clima del período)               obs       /observaciones
-     aportes   /aportes                    diaSel    día seleccionado en el calendario
+     suscritos cuántas personas pidieron avisos (/suscripciones)    diaSel    día seleccionado en el calendario
      mes       mes que muestra el calendario (AAAA-MM)      imgsDia / idxDia   fotos del día abierto y la que se ve en el visor
      regN      cuántos días muestra la tabla de Registros (7, y crece con "Mostrar 7 más") */
-var S = { pid: null, resumen: null, imagenes: [], diario: null, obs: [], aportes: null, diaSel: null, mes: null, imgsDia: [], idxDia: 0, regN: 7,
+var S = { pid: null, resumen: null, imagenes: [], diario: null, obs: [], suscritos: 0, diaSel: null, mes: null, imgsDia: [], idxDia: 0, regN: 7,
           alertas: {} };  /* alertas: {id: alerta} de lo ya mostrado, para la ventana "Gestionar" (ciclo de vida, ALE-01) */
 /* A("/resumen") -> "/api/auditor/P-001/resumen" (rutas de la API del proyecto abierto) */
 var A = function (r) { return "/api/auditor/" + encodeURIComponent(S.pid) + r };
@@ -363,7 +374,7 @@ function detecciones(im) {
   if (im.personas == null) return '<div class="det"><span class="badge b-n">Sin análisis de IA</span></div>';  /* recibida de la cámara, aún sin procesar */
   /* confianza null = la IA no detectó nada en la foto (no hay puntaje que mostrar) */
   return '<div class="det"><span class="badge b-n">' + im.personas + " personas</span>" +
-    '<span class="badge ' + (im.maquinaria ? "b-g" : "b-n") + '" title="Autos, buses o camiones dentro de la zona de la obra (el detector no reconoce maquinaria de obra)">Vehículos: ' + (im.maquinaria ? "sí" : "no") + "</span>" +
+    '<span class="badge ' + (im.maquinaria ? "b-g" : "b-n") + '" title="Maquinaria de obra (excavadora, manipuladora, grúa, mezcladora...) o vehículos dentro de la zona de la obra">Maquinaria o vehículos: ' + (im.maquinaria ? "sí" : "no") + "</span>" +
     (im.confianza == null ? "" : '<span class="badge ' + (im.confianza < 0.6 ? "b-r" : "b-g") + '">' + Math.round(im.confianza * 100) + "%</span>") + "</div>"
 }
 function tarjetaFoto(im, anotar) {
@@ -383,7 +394,7 @@ function verImagen(archivo, otra) {
   abrirModal('<img class="grande" src="' + esc(im.url) + '" alt="Captura de cámara del ' + esc(im.fecha) + '">' +
     "<h2 style='margin-top:12px'>" + diaSemana(im.fecha) + " " + fmtFecha(im.fecha) + (im.hora ? " · " + esc(im.hora) : "") + "</h2>" +
     '<p class="mu" style="margin:0">' + (im.personas == null ? "Imagen recibida de la cámara · aún sin análisis de IA" :
-      im.personas + " persona(s) · " + (im.maquinaria ? "vehículos en la obra" : "sin vehículos") + (im.confianza == null ? "" : " · confianza " + Math.round(im.confianza * 100) + "%")) + "</p>" +
+      im.personas + " persona(s) · " + (im.maquinaria ? "maquinaria o vehículos en la obra" : "sin maquinaria ni vehículos") + (im.confianza == null ? "" : " · confianza " + Math.round(im.confianza * 100) + "%")) + "</p>" +
     (im.personas == null ? "" : '<div class="validar" id="validar"><span>¿La detección de la IA es correcta?</span> <button class="sm" data-val="1">Sí</button> <button class="sm" data-val="0">No</button>' +
       '<select id="val-motivo" class="hide" aria-label="Qué está mal"><option value="">— Qué está mal —</option></select> <span class="mu" id="val-estado"></span></div>') +
     '<p style="margin:14px 0 0"><button class="pri" id="anotar">Anotar observación</button> <button data-cerrar>Cerrar</button></p>', true);
@@ -442,16 +453,51 @@ function cargarAntesDespues(dias) {
 /* "Anotar" en una foto: ventana para registrar una observación con esa fecha y esa foto (ver formObs) */
 function anotar(im) { formObs({ fecha: im.fecha, im: im }) }
 
-/* ---------- secciones plegables (Imágenes) ---------- */
-/* plegar(id): alterna; plegar(id, true/false): abre/cierra. El cuerpo es el .cuerpo de la sección; el botón, [data-plegar]. */
-function plegar(id, abrir) {
-  var s = $("#" + id), b = $('[data-plegar="' + id + '"]', s), c = $(".cuerpo", s);
-  var ab = abrir == null ? c.hidden : abrir;
-  c.hidden = !ab; b.setAttribute("aria-expanded", ab); b.textContent = ab ? "Ocultar ▴" : "Mostrar ▾";
+/* ---------- secciones plegables ----------
+   Solo el Resumen está abierto al entrar. Cada sección .plegable se arma aquí: su título pasa a ser un botón y todo lo
+   que sigue al encabezado (.tit) va a un .cuerpo oculto. Cerrada, muestra el título y la síntesis (sintesis()).
+   plegar(id): alterna; plegar(id, true/false): abre/cierra; guardar=true recuerda la elección en este navegador
+   (solo cuando la persona toca el título: abrir por un enlace no cambia su preferencia). */
+var CLAVE_PLIEGUES = "diara.secciones";
+function abiertasGuardadas() { try { return JSON.parse(localStorage.getItem(CLAVE_PLIEGUES)) || [] } catch (e) { return [] } }
+/* Gráficos que se desplazan hasta lo más reciente: con la sección cerrada no tienen ancho, se ubican al abrirla */
+var AL_ABRIR = {
+  camara: function () {
+    if (!S.camara || !S.camara.dias.length || S.camDia == null) return;
+    var m = $("#cam-mapa"), x = +$('#cam-mapa [data-i="' + S.camDia + '"]').getAttribute("x");
+    m.scrollLeft = Math.max(0, x - m.clientWidth * 0.75);   /* el día elegido, cerca del borde derecho */
+  },
+  clima: function () { var g = $("#clima-graf .graf-scroll"); if (g) g.scrollLeft = 1e6 }
+};
+function plegar(id, abrir, guardar) {
+  var s = $("#" + id); if (!s || !s.classList.contains("plegable")) return;
+  var c = $(".cuerpo", s), ab = abrir == null ? c.hidden : abrir;
+  c.hidden = !ab; s.classList.toggle("abierta", ab); $(".pliegue", s).setAttribute("aria-expanded", ab);
+  if (ab && AL_ABRIR[id]) AL_ABRIR[id]();
+  if (guardar) {
+    var L = abiertasGuardadas().filter(function (x) { return x !== id }); if (ab) L.push(id);
+    try { localStorage.setItem(CLAVE_PLIEGUES, JSON.stringify(L)) } catch (e) {}
+  }
 }
-$$("[data-plegar]").forEach(function (b) { b.onclick = function () { plegar(b.dataset.plegar) } });
-/* Cualquier enlace a Imágenes (menú, "Ver todas") la despliega antes de desplazarse */
-$$('a[href="#imagenes"]').forEach(function (a) { a.addEventListener("click", function () { plegar("imagenes", true) }) });
+$$(".plegable").forEach(function (s) {
+  var tit = $(".tit", s), h = $("h2", tit), c = document.createElement("div");
+  c.className = "cuerpo"; c.id = s.id + "-cuerpo"; c.hidden = true;
+  while (tit.nextSibling) c.appendChild(tit.nextSibling);   /* se mueven los nodos: conservan sus eventos */
+  s.appendChild(c);
+  h.innerHTML = '<button type="button" class="pliegue" aria-expanded="false" aria-controls="' + c.id + '">' + h.innerHTML + "</button>";
+  $(".pliegue", h).onclick = $(".sintesis", tit).onclick = function () { plegar(s.id, null, true) };
+});
+abiertasGuardadas().forEach(function (id) { plegar(id, true) });
+/* Cualquier enlace interno (menú, "Ver en Cámara →", la evidencia de una alerta) abre la sección de destino antes de
+   que el navegador se desplace hasta ella */
+document.addEventListener("click", function (e) {
+  var a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a || a.getAttribute("href").length < 2) return;
+  var t = document.getElementById(a.getAttribute("href").slice(1)), s = t && t.closest(".plegable"); if (s) plegar(s.id, true);
+});
+/* Línea de síntesis de una sección: el hallazgo principal en una frase; mal=true la pinta en rojo */
+function sintesis(id, texto, mal) { var p = $("#sin-" + id); if (p) { p.textContent = texto; p.classList.toggle("mal", !!mal) } }
+/* Abre una sección y se desplaza hasta ella */
+function irA(id) { plegar(id, true); $("#" + id).scrollIntoView({ behavior: "smooth" }) }
 
 /* ---------- RESUMEN ---------- */
 /* Hallazgo de la actividad observada (mismo criterio en el PDF: reporte_pdf.titulo_actividad) */
@@ -468,7 +514,8 @@ function pintarResumen() {
   var kAlertas = kpi("Alertas activas", al.length, altas ? "mal" : al.length ? "" : viejo ? "" : "bien", "Obra, empresa, contratación y cámara");
   $("#estado").innerHTML = '<span class="badge ' + claseEstado(r.estado) + '" style="font-size:14px;padding:4px 12px">' + esc(textoEstado(r.estado)) + "</span>";
   $("#frase").textContent = r.texto;
-  $("#obra-meta").textContent = r.obra.ubicacion + " · " + r.obra.institucion + " · Cámara " + r.obra.camara + " · Actualizado " + fmtFecha(k.ultima_actualizacion);
+  $("#obra-meta").textContent = r.obra.ubicacion + " · " + r.obra.institucion + " · Cámara " + r.obra.camara + " · Actualizado " + fmtFecha(k.ultima_actualizacion) +
+    (S.suscritos ? " · " + S.suscritos + (S.suscritos === 1 ? " persona suscrita" : " personas suscritas") + " a avisos" : "");
   $("#ia").innerHTML = r.resumen_ia.map(function (t) { return "<li>" + esc(t) + "</li>" }).join("");
   if (k.avance_medido) {
     $("#kpis").innerHTML = kpi("Avance previsto", k.previsto + "%") + kpi("Avance observado (IA)", k.observado + "%") +
@@ -482,7 +529,7 @@ function pintarResumen() {
     $("#graf-tit").textContent = "Brecha de " + k.brecha + " pts al " + fmtFecha(k.ultima_actualizacion) +
       (dB == null ? "" : dB > 0.5 ? ": se recupera " + dB + " pts en 7 registros" : dB < -0.5 ? ": el atraso crece " + (-dB) + " pts en 7 registros" : ": estable en 7 registros");
     $("#graf-que").textContent = "Avance previsto (cronograma) frente al observado por la IA";
-    $("#graf").innerHTML = graficoAvance(r.serie, k.brecha);
+    $("#graf").innerHTML = graficoAvance(r.serie);
   } else {
     /* Obra real sin medición de avance (VIS-01): en vez de "—", lo que la cámara SÍ mide (metrics.actividad) */
     var a = r.actividad;
@@ -498,7 +545,10 @@ function pintarResumen() {
     $("#graf").innerHTML = graficoActividad(a);
     $$("#graf [data-f]").forEach(function (x) { x.onclick = function () { verDia(x.dataset.f, true) } });
   }
-  $("#kpis").classList.toggle("viejo", viejo); $("#graf").classList.toggle("viejo-graf", viejo);
+  $("#kpis").classList.toggle("viejo", viejo);
+  /* Datos viejos: el gráfico mantiene sus colores (la leyenda depende de ellos) y un aviso dice de cuándo son */
+  if (viejo) $("#graf").insertAdjacentHTML("afterbegin", '<p class="aviso-viejo"><b>Datos viejos.</b> El último dato es del ' +
+    fmtFecha(k.ultima_actualizacion) + " (hace " + dias + " días): el gráfico muestra ese período, no la situación actual.</p>");
   pintarBandeja();
   ["#dl-pdf", "#dl-pdf2"].forEach(function (s) { $(s).href = A("/reporte.pdf") }); $("#dl-xlsx").href = A("/matriz.xlsx");
 }
@@ -509,7 +559,10 @@ function pintarImagenes() {
   var ult = S.porDia || S.imagenes.slice(0, 4);   /* última foto de cada uno de los últimos 4 días con fotos */
   $("#ultimas").innerHTML = ult.map(function (im) { return tarjetaFoto(im, false) }).join("") || vacio;
   $("#galeria").innerHTML = S.imagenes.map(function (im) { return tarjetaFoto(im, true) }).join("") || vacio;
-  $("#img-n").textContent = S.imagenes.length ? "(últimas " + S.imagenes.length + ")" : "";
+  $("#img-n").textContent = S.imagenes.length ? "(" + S.imagenes.length + ")" : "";
+  var u = S.imagenes[0];
+  sintesis("imagenes", u ? "Última captura: " + diaSemana(u.fecha) + " " + fmtFecha(u.fecha) + (u.hora ? " · " + u.hora : "") + ". Incluye el antes y después de la obra."
+    : "Todavía no se han recibido imágenes de la cámara.", !u);
   enlazarFotos($("#ultimas")); enlazarFotos($("#galeria"));
 }
 
@@ -525,7 +578,11 @@ function pintarObs() {
   $$("#ver-obs, #ver-obs2").forEach(function (b) {
     b.textContent = "Observaciones" + (S.obs.length ? " (" + S.obs.length + (abiertas ? " · " + abiertas + " sin resolver" : "") + ")" : "");
   });
-  if (S.diario) pintarCalendario();  /* puntos de los días con observaciones */
+  if (S.diario) {
+    pintarCalendario();  /* puntos de los días con observaciones */
+    sintesis("calendario", (abiertas ? abiertas + " observación(es) sin resolver" : S.obs.length ? "Todas las observaciones están resueltas" : "Sin observaciones registradas") +
+      " · seleccione un día para ver sus fotos y su registro", abiertas);
+  }
   if (S.diaSel && $("#dia-obs")) pintarDiaObs(S.diaSel);
 }
 function cargarObs() { return api(A("/observaciones")).then(function (l) { S.obs = l; pintarObs() }) }
@@ -623,21 +680,25 @@ function planificadoA(acts, f) {
 function graficoEmpresa(e) {
   var serie = S.resumen ? S.resumen.serie : [];
   if (!serie.length) return '<p class="vacio-msg">Sin registro de avance de la IA para comparar.</p>';
-  var n = serie.length, X = function (i) { return 40 + 420 * i / (n - 1) }, Y = function (v) { return 180 - 1.6 * v }, idx = {};
+  var n = serie.length, idx = {}, rep = {};
   serie.forEach(function (r, i) { idx[r.f] = i });
-  var linea = function (vals, color, guion) { return '<polyline fill="none" stroke="' + color + '" stroke-width="3"' + (guion ? ' stroke-dasharray="6 4"' : "") + ' points="' + vals.map(function (v, i) { return X(i).toFixed(1) + "," + Y(v).toFixed(1) }).join(" ") + '"/>' };
-  var acts = e.cronograma.actividades, plan = acts.length ? linea(serie.map(function (r) { return planificadoA(acts, r.f) }), "var(--pr)") : "";
+  e.bitacora.forEach(function (b) { if (b.avance_reportado != null && idx[b.fecha] != null) rep[idx[b.fecha]] = b.avance_reportado });
+  var acts = e.cronograma.actividades, plan = acts.length ? serie.map(function (r) { return planificadoA(acts, r.f) }) : null;
   var medido = serie.some(function (r) { return r.obs != null });  /* datos reales: la IA aún no mide el avance -> sin línea "Observado" */
-  var rep = e.bitacora.filter(function (b) { return b.avance_reportado != null && idx[b.fecha] != null }).map(function (b) {
-    return '<circle cx="' + X(idx[b.fecha]).toFixed(1) + '" cy="' + Y(b.avance_reportado).toFixed(1) + '" r="3.5" fill="var(--al)"><title>' + fmtFecha(b.fecha) + ": reportado " + b.avance_reportado + "%</title></circle>"
-  }).join("");
-  var et = [0, Math.floor((n - 1) / 2), n - 1].map(function (i) { return '<text x="' + (X(i) - 14) + '" y="200">' + serie[i].f.slice(8) + "/" + serie[i].f.slice(5, 7) + "</text>" }).join("");
-  return '<svg class="chart" viewBox="0 0 480 220" role="img" aria-label="Avance planificado por la empresa, reportado en bitácora y observado por la IA">' +
-    '<g stroke="var(--bd)"><line x1="40" y1="20" x2="40" y2="180"/><line x1="40" y1="180" x2="470" y2="180"/><line x1="40" y1="100" x2="470" y2="100" stroke-dasharray="3 4"/></g>' +
-    '<g font-size="10" fill="var(--mu)" font-family="sans-serif"><text x="8" y="24">100%</text><text x="14" y="104">50%</text><text x="22" y="184">0%</text>' + et + "</g>" +
-    plan + (medido ? linea(serie.map(function (r) { return r.obs }), "var(--wa)", true) : "") + rep + "</svg>" +
-    '<div class="leg">' + (plan ? '<span><i style="background:var(--pr)"></i>Cronograma de la empresa</span>' : "") +
-    '<span><i style="background:var(--al)"></i>Reportado en bitácora</span>' + (medido ? '<span><i style="background:var(--wa)"></i>Observado (IA)</span>' : '<span class="mu">Observado (IA): sin medición de avance</span>') + "</div>";
+  var m = marcoPct(serie.map(function (r) { return r.f }), function (i) {
+    return fechaCorta(serie[i].f) + ":" + (plan ? " cronograma " + plan[i] + " %" : "") + (rep[i] != null ? " · reportado " + rep[i] + " %" : "") +
+      (medido ? " · observado " + (serie[i].obs == null ? "—" : serie[i].obs + " %") : "") });
+  var puntos = Object.keys(rep).map(function (i) { return '<circle class="punto" cx="' + m.X(+i).toFixed(1) + '" cy="' + m.Y(rep[i]).toFixed(1) + '" r="4.5" fill="var(--al)"/>' }).join("");
+  /* último reportado, último planificado y último observado: etiquetas directas al final */
+  var ultRep = Object.keys(rep).map(Number).sort(function (a, b) { return a - b }).pop(), F = [];
+  if (plan) F.push({ i: n - 1, v: plan[n - 1], color: "var(--pr)", texto: "Cronograma " + Math.round(plan[n - 1]) + " %" });
+  if (medido) F.push({ i: n - 1, v: serie[n - 1].obs, color: "var(--wa)", texto: "Observado " + Math.round(serie[n - 1].obs) + " %" });
+  if (ultRep != null) F.push({ i: ultRep, v: rep[ultRep], color: "var(--al)", texto: "Reportado " + rep[ultRep] + " %" });
+  return '<svg class="chart graf-pct" viewBox="0 0 480 220" role="img" aria-label="Avance planificado por la empresa, reportado en bitácora y observado por la IA">' + m.fondo +
+    (plan ? lineaPct(m, plan, "var(--pr)") : "") + (medido ? lineaPct(m, serie.map(function (r) { return r.obs }), "var(--wa)", true) : "") + puntos + finalesPct(m, F) +
+    m.columnas + "</svg>" +
+    '<div class="leg">' + (plan ? '<span><i class="ln" style="border-color:var(--pr)"></i>Cronograma de la empresa</span>' : "") +
+    '<span><i class="pt" style="background:var(--al)"></i>Reportado en bitácora</span>' + (medido ? '<span><i class="ln guion" style="border-color:var(--wa)"></i>Observado (IA)</span>' : '<span class="mu">Observado (IA): sin medición de avance</span>') + "</div>";
 }
 function pintarEmpresa(e) {
   var x = e.cruce, k = e.costos, nombres = e.empresas.map(function (u) { return (u.empresa || u.nombre) + " (" + u.nombre + ", " + u.correo + (u.telefono ? ", " + u.telefono : "") + ")" + (u.activo ? "" : " · de baja") });
@@ -646,6 +707,7 @@ function pintarEmpresa(e) {
     ["#e-kpis", "#e-graf", "#e-alertas", "#e-dias"].forEach(function (s) { $(s).innerHTML = "" }); $("#e-dias-blq").hidden = true;
     $("#e-graf-tit").textContent = "La empresa aún no ha cargado datos";
     $("#e-graf").innerHTML = '<p class="vacio-msg">La empresa aún no ha cargado cronograma, bitácora ni costos.</p>';
+    sintesis("empresa", nombres.length ? "La empresa aún no ha cargado cronograma, bitácora ni costos." : "Sin empresa ejecutora asignada en dIAra.");
   } else {
     var dif = function (a, b) { return a == null || b == null ? "" : (a - b > 0 ? "+" : "") + Math.round((a - b) * 10) / 10 + " pts vs. IA" };
     $("#e-kpis").innerHTML = kpi("Observado por la IA", x.observado == null ? "—" : x.observado + "%", "", x.corte ? "Corte " + fmtFecha(x.corte) : "") +
@@ -670,6 +732,7 @@ function pintarEmpresa(e) {
       (x.financiero_fecha ? "Al " + fmtFecha(x.financiero_fecha) + " (último costo) se había ejecutado el " + x.pct_financiero + "% del presupuesto y el cronograma preveía " + x.planificado_al_gasto + "% de avance a esa fecha."
         : x.planificado_contratista != null ? "El cronograma preveía " + x.planificado_contratista + "% de avance al " + fmtFecha(x.corte) + "." : "") + "</p>"
       : graficoEmpresa(e);
+    sintesis("empresa", $("#e-graf-tit").textContent + (x.alertas.length ? " · " + x.alertas.length + " contradicción(es) con lo observado" : " · sin contradicciones"), x.alertas.length);
     $("#e-alertas").innerHTML = x.alertas.length ? x.alertas.map(function (a) {
       return '<div class="alerta ' + a.gravedad + '"><b>' + esc(a.codigo) + " · " + esc(a.gravedad) + '</b> <span class="mu">· ' + esc(a.periodo) + "</span><div>" + esc(a.descripcion) + "</div></div>"
     }).join("") : '<p class="vacio-msg">Lo declarado por la empresa coincide con lo observado.</p>';
@@ -706,7 +769,7 @@ function pintarEmpresa(e) {
     e.cambios.map(function (c) { return "<tr><td>" + esc(String(c.fecha).slice(0, 16)) + "</td><td>" + esc(c.tabla) + "</td><td>" + esc(c.accion) + "</td><td>" + esc(c.usuario) + '</td><td class="mu" style="font-size:12px">' + (c.antes ? "Antes: " + esc(c.antes) + "<br>" : "") + "Después: " + esc(c.despues) + "</td></tr>" }).join("") +
     "</tbody></table></div>" : '<p class="vacio-msg">Sin cargas ni correcciones registradas.</p>';
 }
-function cargarEmpresa() { return api(A("/contratista")).then(pintarEmpresa).catch(function (e) { $("#e-graf").innerHTML = '<p class="vacio-msg">No se pudo cargar la información de la empresa: ' + esc(e.message) + "</p>" }) }
+function cargarEmpresa() { return api(A("/contratista")).then(pintarEmpresa).catch(function (e) { sintesis("empresa", "No se pudieron cargar los datos de la empresa."); $("#e-graf").innerHTML = '<p class="vacio-msg">No se pudo cargar la información de la empresa: ' + esc(e.message) + "</p>" }) }
 
 /* ---------- CONTRATACIÓN ---------- */
 /* S.contratacion = respuesta de /contratacion: {procesos: [fila de la tabla contrataciones + cambios], estado_obra, alertas}.
@@ -745,12 +808,26 @@ function frasePlazo(k) {
   if (k.fecha_fin_prevista) { var r = diasEntre(hoy, k.fecha_fin_prevista); return r >= 0 ? "Faltan " + r + " días para el fin previsto." : "El plazo venció hace " + (-r) + " días y no hay entrega registrada." }
   return "";
 }
+/* Avance físico que reporta la fuente oficial para la obra del procedimiento (src/fuente_oficial.py): el último y el anterior */
+function avanceOficial(k) {
+  var A = (S.contratacion.avances || []).filter(function (a) { return a.codigo_obra === k.codigo_obra && a.avance != null });
+  if (!A.length) return "";
+  var u = A[A.length - 1], p = A.length > 1 ? A[A.length - 2] : null;
+  return '<p style="margin:4px 0 0">Avance físico según la fuente oficial: <b>' + u.avance + " %</b> al " + fmtFecha(u.fecha) +
+    (p ? ' <span class="mu">(antes ' + p.avance + " % al " + fmtFecha(p.fecha) + ")</span>" : "") + "</p>";
+}
 function pintarContratacion() {
   var C = S.contratacion, L = C.procesos;
   /* Alertas K-xx: las del resumen traen el ciclo de vida (Gestionar); sin resumen (obra sin registro), las calculadas */
   var K = S.resumen ? S.resumen.alertas.filter(function (a) { return a.codigo.indexOf("K-") === 0 }) : C.alertas;
   $("#k-alertas-card").hidden = !K.length;
   if (K.length) pintarAlertas("#k-alertas", K, "");
+  var verif = L.filter(function (k) { return k.revision === "Verificado" }).length;
+  sintesis("contratacion", !L.length ? "Sin datos de contratación cargados."
+    : (L.length === 1 ? (verif ? "Procedimiento verificado" : "Procedimiento propuesto, sin verificar")
+       : L.length + " procedimientos: " + (verif === L.length ? "todos verificados" : verif + " verificado(s), " + (L.length - verif) + " por revisar")) +
+      (L[0].contratista ? " · " + (L[0].contratista.length > 60 ? L[0].contratista.slice(0, 57).trim() + "…" : L[0].contratista) : "") +
+      (K.length ? " · " + K.length + " alerta(s)" : ""), K.length);
   if (!L.length) { $("#k-procesos").innerHTML = '<p class="vacio-msg">Sin datos de contratación cargados. Se cargan en Administración → Proyectos → «Datos de contratación».</p>'; return }
   $("#k-procesos").innerHTML = L.map(function (k) {
     var ver = k.revision === "Verificado", d = function (t, v, ayuda) { return "<div" + (ayuda ? ' title="' + esc(ayuda) + '"' : "") + "><span>" + t + "</span><b>" + v + "</b></div>" };
@@ -769,7 +846,7 @@ function pintarContratacion() {
         (k.procesos_fracasados ? d("Licitaciones fracasadas antes", k.procesos_fracasados) : "") +
         d("Estado oficial", esc(k.estado_oficial || "—") + (dif ? ' <span class="mu" style="font-weight:400">(dIAra: ' + esc(textoEstado(C.estado_obra)) + ")</span>" : "")) +
       "</div>" + lineaTiempo(k) +
-      (frasePlazo(k) ? '<p style="margin:4px 0 0">' + esc(frasePlazo(k)) + "</p>" : "") +
+      (frasePlazo(k) ? '<p style="margin:4px 0 0">' + esc(frasePlazo(k)) + "</p>" : "") + avanceOficial(k) +
       (k.notas ? '<p class="mu" style="margin:8px 0 0">' + esc(k.notas) + "</p>" : "") +
       (k.fuentes ? '<p class="fuentes">Fuentes: ' + esc(k.fuentes) + "</p>" : "") + "</div>";
   }).join("");
@@ -846,6 +923,7 @@ function pintarClimaReal(c) {
     c.cambios.map(function (x) { return "<tr><td>" + fmtFecha(x.fecha) + "</td><td>" + esc(CAMPO[x.campo] || x.campo) + "</td><td>" + esc(vtxt(x.campo, x.antes)) + "</td><td><b>" + esc(vtxt(x.campo, x.despues)) + "</b></td><td>" + esc(x.motivo) + "</td><td>" + esc(String(x.cambiado).slice(0, 16)) + " UTC</td></tr>" }).join("") +
     "</tbody></table></div>" : '<p class="vacio-msg">Sin cambios: los días registrados no se han modificado.</p>';
   $("#clima-atrib").textContent = (c.atribuciones || []).join(" ");
+  if (!S.diario) sintesis("clima", a ? "Ahora en la obra: " + n1(a.temp) + " °C" + (a.condicion ? ", " + a.condicion.toLowerCase() : "") : "Sin datos actuales del clima.");
 }
 function cargarClimaReal() { return api(A("/clima-real")).then(pintarClimaReal).catch(function (e) { $("#clima-cruce").innerHTML = '<p class="vacio-msg">No se pudo cargar el clima real: ' + esc(e.message) + "</p>" }) }
 
@@ -888,6 +966,8 @@ function pintarClima() {
   var noAptos = R.filter(function (r) { return r.lluvia_mm >= U }), conGente = noAptos.filter(function (r) { return r.hay_registro && r.personas_max > 0 });
   /* días hábiles (sin domingos) con fotos aptas, sin personas y sin lluvia fuerte */
   var sinExplicar = R.filter(function (r) { return r.hay_registro && !(r.personas_max > 0) && r.lluvia_mm < U && new Date(r.fecha + "T12:00").getDay() !== 0 });
+  sintesis("clima", (noAptos.length ? noAptos.length + " de " + R.length + " días con lluvia fuerte (≥ " + U + " mm)" : "Ningún día con lluvia fuerte en el período") +
+    (sinExplicar.length ? " · " + sinExplicar.length + " día(s) hábiles sin personas que la lluvia no explica" : ""), sinExplicar.length >= 3);
   $("#clima-cruce-txt").textContent = noAptos.length ? "De " + noAptos.length + " días con lluvia de " + U + " mm o más, en " + conGente.length + " igual se vieron personas trabajando. " +
     (sinExplicar.length ? sinExplicar.length + " día(s) hábiles sin personas detectadas no tuvieron lluvia que lo explique (revíselos: el detector puede no verlas si el área está oscura o tapada)."
       : "Ningún día hábil sin personas detectadas quedó sin lluvia que lo explique.")
@@ -952,7 +1032,7 @@ function verDia(f, desplazar) {
     '<div id="dia-fotos"><p class="mu">Cargando fotos del día…</p></div>' +
     '<div id="dia-obs"></div>';  /* observaciones del día: pintarDiaObs (contador + botones que abren las ventanas) */
   pintarDiaObs(f);
-  if (desplazar) $("#calendario").scrollIntoView({ behavior: "smooth" });
+  if (desplazar) irA("calendario");
   /* Las fotos del día se piden aparte (la galería solo trae las últimas): todas las del día, en orden de hora.
      Se muestran de a una en el visor; arranca en la foto con más personas detectadas (la más informativa). */
   S.imgsDia = []; $("#dia-fotos").innerHTML = r.hay_registro ? '<p class="mu">Cargando fotos del día…</p>' : "";
@@ -1000,6 +1080,9 @@ function pintarRegistros() {
     ["Maquinaria", function (r) { return esc(r.maquinaria || "—") }], ["H. sitio", "horas_sitio"], ["H. efectivas", "horas_efectivas"], ["T. muerto", "tiempo_muerto_h"],
     ["Lluvia mm", "lluvia_mm"], ["Confianza", function (r) { return r.confianza_min == null ? "—" : Math.round(r.confianza_min * 100) + "%" }],
     ["Previsto %", function (r) { return val(r.avance_previsto) }], ["Observado %", function (r) { return val(r.avance_observado) }]];
+  var conReg = S.diario.registros.filter(function (r) { return r.hay_registro });
+  sintesis("registros", conReg.length ? conReg.length + " día(s) con registro de la IA, del " + fmtFecha(conReg[0].fecha) + " al " + fmtFecha(conReg[conReg.length - 1].fecha) + " · PDF y Excel"
+    : "Sin días con registro de la IA.");
   $("#tabla").innerHTML = "<thead><tr>" + cols.map(function (c) { return "<th" + (typeof c[1] === "string" ? ' class="num"' : "") + ">" + c[0] + "</th>" }).join("") + "</tr></thead><tbody>" +
     R.map(function (r) { return '<tr class="click" data-f="' + r.fecha + '">' + cols.map(function (c) { return typeof c[1] === "string" ? '<td class="num">' + esc(r[c[1]]) + "</td>" : "<td>" + c[1](r) + "</td>" }).join("") + "</tr>" }).join("") + "</tbody>";
   $$("#tabla tr.click").forEach(function (tr) { tr.onclick = function () { verDia(tr.dataset.f, true) } });
@@ -1031,13 +1114,19 @@ function graficoActividad(a) {
   var maxC = Math.max(a.umbral_cambio * 2, Math.max.apply(null, S2.map(function (d) { return d.cambio || 0 })));
   var yP = function (v) { return p0 - (p0 - p1) * v / maxP }, yC = function (v) { return c0 - (c0 - c1) * v / maxC };
   var out = [];
+  /* barra con la punta redondeada y la base recta (anclada al eje) */
+  var barra = function (x, y, w, h, color, op) {
+    var r = Math.min(2.5, w / 2, h); if (h <= 0) return "";
+    return '<path d="M' + x.toFixed(1) + "," + (y + h).toFixed(1) + "V" + (y + r).toFixed(1) + "Q" + x.toFixed(1) + "," + y.toFixed(1) + " " + (x + r).toFixed(1) + "," + y.toFixed(1) +
+      "H" + (x + w - r).toFixed(1) + "Q" + (x + w).toFixed(1) + "," + y.toFixed(1) + " " + (x + w).toFixed(1) + "," + (y + r).toFixed(1) + "V" + (y + h).toFixed(1) + 'Z" fill="' + color + '"' + (op ? ' opacity="' + op + '"' : "") + "/>";
+  };
   S2.forEach(function (d, i) {
-    var x = X(i), w = Math.max(bw - 1, 1);
+    var x = X(i), w = Math.max(bw - (bw > 6 ? 2 : 1), 1);   /* 2 px de aire entre días */
     if (BANDAS[d.estado]) out.push('<rect x="' + x + '" y="' + p1 + '" width="' + w + '" height="' + (c0 - p1) + '" fill="' + BANDAS[d.estado] + '" opacity="' + (d.estado === "no_apto" ? .16 : .12) + '"/>');
-    if (d.estado === "activo") out.push('<rect x="' + x + '" y="' + yP(d.personas) + '" width="' + w + '" height="' + (p0 - yP(d.personas)) + '" fill="var(--ok)"/>');
+    if (d.estado === "activo") out.push(barra(x, yP(d.personas), w, p0 - yP(d.personas), "var(--ok)"));
     if (d.estado === "quieto") out.push('<rect x="' + x + '" y="' + (p0 - 6) + '" width="' + w + '" height="6" fill="url(#raya-al)"/>');   /* sin actividad visible: rayas (VIS-07) */
     if (d.estado === "sin_evidencia") out.push('<rect x="' + x + '" y="' + (p0 - 6) + '" width="' + w + '" height="6" fill="var(--mu)"/>');
-    if (d.cambio != null) out.push('<rect x="' + x + '" y="' + yC(d.cambio) + '" width="' + w + '" height="' + (c0 - yC(d.cambio)) + '" fill="var(--pr)" opacity=".75"/>');
+    if (d.cambio != null) out.push(barra(x, yC(d.cambio), w, c0 - yC(d.cambio), "var(--pr)", ".75"));
     out.push('<rect class="dia-click" data-f="' + d.f + '" x="' + x + '" y="' + p1 + '" width="' + bw + '" height="' + (c0 - p1) + '" fill="transparent"><title>' +
       esc(fmtFecha(d.f) + " (" + diaSemana(d.f) + "): " + a.estados[d.estado] + " · " + d.personas + " persona(s) · índice de cambio " + (d.cambio == null ? "sin dato" : d.cambio) +
       (d.lluvia != null ? " · lluvia " + d.lluvia + " mm" : "") + " · clic para verlo en el calendario") + "</title></rect>");
@@ -1059,8 +1148,8 @@ function graficoActividad(a) {
     '<div class="leg"><span><i style="background:var(--ok)"></i>Actividad visible</span><span><i class="tx-al"></i>Sin actividad visible</span>' +
     '<span><i style="background:var(--mu)"></i>Sin evidencia</span><span><i class="sw-banda" style="background:var(--cl);opacity:.4"></i>No apto por lluvia</span>' +
     '<span><i class="sw-banda" style="background:var(--mu);opacity:.3"></i>Domingo o feriado</span><span><i class="sw-banda" style="background:var(--bd)"></i>Sin fotos aptas</span></div>' +
-    '<p class="mu" style="margin:6px 0 0">Cómo leerlo: cada columna es un día. Arriba, cuántas personas detectó la IA; abajo, cuánto cambió la imagen entre fotos seguidas. ' +
-    "Un día sin personas y con el cambio bajo la línea roja (umbral " + a.umbral_cambio + " de la alerta A-05) cuenta como «sin actividad visible». La IA puede no ver a los obreros en zonas oscuras o tapadas: confirme con las fotos (clic en el día).</p>";
+    '<details class="como-leer"><summary>Cómo leer este gráfico</summary><p>Cada columna es un día. Arriba, cuántas personas detectó la IA; abajo, cuánto cambió la imagen entre fotos seguidas. ' +
+    "Un día sin personas y con el cambio bajo la línea roja (umbral " + a.umbral_cambio + " de la alerta A-05) cuenta como «sin actividad visible». La IA puede no ver a los obreros en zonas oscuras o tapadas: confirme con las fotos (pase el puntero por un día para ver su detalle; clic para abrirlo en el calendario).</p></details>";
 }
 
 /* ---------- CICLO DE VIDA DE LAS ALERTAS (ALE-01) ---------- */
@@ -1091,7 +1180,14 @@ function alertasTodas() {
 function pintarBandeja() {
   var L = alertasTodas(), altas = L.filter(function (a) { return a.gravedad === "ALTA" }).length, venc = L.filter(function (a) { return a.vencida }).length;
   $("#bandeja-sub").textContent = L.length ? L.length + " activa(s) · " + altas + " de gravedad alta · " + venc + " vencida(s)" + (S.camara ? "" : " · cargando las de la cámara…") : "";
-  pintarAlertas("#alertas", L, "Sin alertas activas.", true);
+  /* Las 3 más graves; el resto con un botón (si solo sobra una, se muestra: el botón ocuparía lo mismo) */
+  var N = 3, todas = S.bandejaTodas || L.length <= N + 1;
+  pintarAlertas("#alertas", todas ? L : L.slice(0, N), "Sin alertas activas.", true);
+  if (L.length > N + 1) {
+    $("#alertas").insertAdjacentHTML("beforeend", '<p style="margin:10px 0 0"><button class="sm" id="bandeja-mas">' +
+      (S.bandejaTodas ? "Mostrar solo las 3 más graves" : "Ver las otras " + (L.length - N) + " alertas") + "</button></p>");
+    $("#bandeja-mas").onclick = function () { S.bandejaTodas = !S.bandejaTodas; pintarBandeja() };
+  }
 }
 /* Lista de alertas con su estado y el botón "Gestionar" (mismo formato para las de la obra y las de la cámara).
    conFamilia: en la bandeja, cada alerta dice de qué familia es y lleva a su sección. */
@@ -1199,15 +1295,17 @@ function pintarCamara() {
     : c.dias_sin_fotos > 2 ? "La cámara no envía fotos desde el " + fmtFecha(c.ultima_foto) + " (hace " + c.dias_sin_fotos + " días)"
     : c.cobertura_7d != null ? "Cobertura de los últimos 7 días: " + c.cobertura_7d + " % de las fotos esperadas"
     : "La cámara envía fotos: la última es del " + fmtFecha(c.ultima_foto) + " " + c.ultima_foto.slice(11);
+  var altasCam = c.alertas.filter(function (a) { return a.gravedad === "ALTA" }).length;
+  sintesis("camara", $("#cam-tit").textContent + (c.alertas.length ? " · " + c.alertas.length + " alerta(s)" + (altasCam ? ", " + altasCam + " alta(s)" : "") : " · sin alertas"),
+    !c.hay_fotos || c.dias_sin_fotos > 2 || altasCam);
   $$("#cam-mapa [data-i]").forEach(function (r) { r.onclick = function () { verDiaCamara(+r.dataset.i) } });
   /* Arranca en el último día con fotos (o el que ya estaba elegido) y desplaza el gráfico hasta el final (lo reciente) */
   var ult = -1; c.dias.forEach(function (d, i) { if (d.fotos) ult = i });
   if (c.dias.length) {
     var i0 = S.camDia != null && S.camDia < c.dias.length ? S.camDia : Math.max(ult, 0); verDiaCamara(i0);
-    /* desplaza para que el día elegido quede a la vista (cerca del borde derecho); en celular, si no, solo se vería
-       el tramo gris de una cámara caída */
-    var m = $("#cam-mapa"), x = +$('#cam-mapa [data-i="' + i0 + '"]').getAttribute("x");
-    m.scrollLeft = Math.max(0, x - m.clientWidth * 0.75);
+    /* desplaza para que el día elegido quede a la vista; en celular, si no, solo se vería el tramo gris de una cámara
+       caída (si la sección está cerrada, se vuelve a ubicar al abrirla: AL_ABRIR.camara) */
+    AL_ABRIR.camara();
   }
   else $("#cam-dia").innerHTML = "";
   $("#cam-huecos").innerHTML = c.huecos.length ? '<p class="mu" style="margin-top:0">' + c.dias_sin_fotos_total + " día(s) sin fotos en el período mostrado. Los más largos:</p>" +
@@ -1332,29 +1430,11 @@ function cargarCamara() {
   }).catch(function (e) { $("#cam-kpis").innerHTML = '<p class="vacio-msg">No se pudo cargar la salud de la cámara: ' + esc(e.message) + "</p>" });
 }
 
-/* ---------- APORTES CIUDADANOS ---------- */
-/* Moderación: "Aprobar y publicar" (estado Revisado) los muestra en el sitio público. El contacto solo se ve aquí. */
-function pintarAportes() {
-  var filtro = $("#ap-filtro").value, T = S.aportes.aportes, L = T.filter(function (a) { return !filtro || a.estado === filtro });
-  var pend = T.filter(function (a) { return a.estado === "Pendiente" }).length;
-  $("#ap-meta").textContent = T.length + " recibidos · " + pend + " pendientes de revisión · " + S.aportes.suscripciones + " personas suscritas a alertas";
-  $('.subnav a[href="#aportes"]').textContent = "Aportes ciudadanos" + (pend ? " (" + pend + ")" : "");
-  $("#ap-lista").innerHTML = L.length ? L.map(function (a) {
-    var cls = a.estado === "Revisado" ? "b-g" : a.estado === "Descartado" ? "b-n" : "b-o";
-    return '<div class="card"><div class="fila" style="justify-content:space-between"><div><b>' + esc(a.tipo) + '</b> <span class="mu">· ' + esc(String(a.creada).slice(0, 16)) + " · " + esc(a.nombre || "Anónimo") +
-      (a.contacto ? " · " + esc(a.contacto) : "") + '</span></div><span class="badge ' + cls + '">' + (a.estado === "Revisado" ? "Publicado" : esc(a.estado)) + "</span></div>" +
-      '<p style="margin:8px 0">' + (esc(a.texto) || '<span class="mu">(sin texto)</span>') + "</p>" +
-      (a.foto ? '<img src="' + esc(a.foto) + '" alt="Foto aportada" style="max-width:300px;width:100%;border-radius:8px">' : "") +
-      '<p style="margin:10px 0 0">' + (a.estado !== "Revisado" ? '<button class="pri sm" data-id="' + a.id + '" data-e="Revisado">Aprobar y publicar</button> ' : "") +
-      (a.estado !== "Descartado" ? '<button class="sm" data-id="' + a.id + '" data-e="Descartado">Descartar</button> ' : "") +
-      (a.estado !== "Pendiente" ? '<button class="sm" data-id="' + a.id + '" data-e="Pendiente">Volver a pendiente</button>' : "") + "</p></div>"
-  }).join("") : '<p class="vacio-msg">No hay aportes en esta categoría.</p>';
-  $$("#ap-lista [data-id]").forEach(function (b) {
-    b.onclick = function () { api(A("/aportes/" + b.dataset.id), { json: { estado: b.dataset.e } }).then(function () { toast(b.dataset.e === "Revisado" ? "Aporte publicado en el sitio" : "Aporte actualizado"); cargarAportes() }).catch(function (e) { toast(e.message) }) }
-  });
+/* ---------- SUSCRIPCIONES (sitio público) ----------
+   Solo cuántas personas pidieron avisos de la obra; se muestra en la línea de datos del Resumen (el contacto no se ve). */
+function cargarSuscripciones() {
+  return api(A("/suscripciones")).then(function (r) { S.suscritos = r.n; if (S.resumen) pintarResumen() }).catch(function () {});
 }
-function cargarAportes() { return api(A("/aportes")).then(function (j) { S.aportes = j; pintarAportes() }) }
-$("#ap-filtro").onchange = pintarAportes;
 
 /* ---------- inicio: usuario, proyecto elegido y carga de datos ---------- */
 /* NOTA: sinProyecto() ya no se llama desde ningún lugar (sin proyecto o sin acceso se redirige al Home). Candidata a eliminarse. */
@@ -1363,7 +1443,7 @@ function sinProyecto(msg) {
     'Vuelva a <a class="link" href="' + (S.yo.rol === "admin" ? "/admin" : "/auditor") + '">' + (S.yo.rol === "admin" ? "Administración" : "Mis proyectos") + "</a> para elegir otro proyecto.</p></div>";
   $(".subnav").classList.add("hide");
 }
-/* Obra sin registro de la IA (recién creada o sin análisis): se muestran imágenes recibidas, observaciones, clima real y aportes */
+/* Obra sin registro de la IA (recién creada o sin análisis): se muestran imágenes recibidas, observaciones y clima real */
 function modoSinDatos(p) {
   ["resumen", "calendario", "registros"].forEach(function (id) { $("#" + id).classList.add("hide"); $('.subnav a[href="#' + id + '"]').classList.add("hide") });
   $("#clima-periodo").classList.add("hide");
@@ -1375,12 +1455,13 @@ function modoSinDatos(p) {
   $("#imagenes").parentNode.insertBefore($("#bandeja"), $("#imagenes")); pintarBandeja();
   $("#nueva-obs2").onclick = function () { formObs({}) };
   $("#ver-obs2").onclick = function () { listaObs() };
-  plegar("imagenes", true);  /* sin registro diario, las imágenes son el contenido principal: van desplegadas */
+  plegar("imagenes", true); $("#img-todas").open = true;  /* sin registro diario, las imágenes son el contenido principal */
+  sintesis("calendario", ""); sintesis("registros", "");
   return api(A("/imagenes?n=24")).then(function (l) {
     S.imagenes = l; pintarImagenes();
     if (!l.length) $("#galeria").innerHTML = '<p class="vacio-msg">Todavía no se han recibido imágenes de la cámara.</p>';
     seguirScroll();
-    return Promise.all([cargarObs(), cargarAportes(), cargarClimaReal(), cargarEmpresa(), cargarContratacion(), cargarCamara()]);
+    return Promise.all([cargarObs(), cargarClimaReal(), cargarEmpresa(), cargarContratacion(), cargarCamara(), cargarAntesDespues(7)]);
   });
 }
 
@@ -1389,7 +1470,7 @@ api("/api/yo").then(function (yo) {
   var home = yo.rol === "admin" ? "/admin" : "/auditor";
   $("#volver").href = home; $("#volver").textContent = yo.rol === "admin" ? "← Administración" : "← Mis proyectos";
   /* Arranque: 1) /api/yo da los proyectos visibles; 2) se valida el ?p= pedido; 3) se cargan en paralelo resumen,
-     imágenes y diario, se pinta todo y se activa el menú; 4) después se cargan observaciones, aportes y clima real. */
+     imágenes y diario, se pinta todo y se activa el menú; 4) después se cargan observaciones, clima real, empresa, contratación y cámara. */
   var pedido = new URLSearchParams(location.search).get("p"), lista = yo.proyectos;
   var p = lista.filter(function (x) { return x.id === pedido })[0];
   if (!p) { location.replace(home + (pedido ? "?sin_acceso=1" : "")); return }  /* sin proyecto o sin acceso: volver al Home */
@@ -1405,15 +1486,15 @@ api("/api/yo").then(function (yo) {
     pintarResumen(); pintarImagenes(); pintarClima(); pintarCalendario(); pintarRegistros();
     verDia(diaInicial(), false);  /* el detalle arranca con el último día con fotos del mes mostrado */
     seguirScroll();
-    /* Enlaces del Home como /proyecto?p=P-001#aportes: se salta a la sección una vez pintado el contenido.
-       #imagenes primero se despliega; #observaciones (aviso "sin resolver" del Home) lleva al calendario y, cuando
-       llegan las observaciones, abre la lista filtrada por "sin resolver". */
+    /* Enlaces del Home como /proyecto?p=P-001#camara: se abre la sección (si es plegable) y se salta a ella una vez
+       pintado el contenido. #observaciones (aviso "sin resolver" del Home) lleva al calendario y, cuando llegan las
+       observaciones, abre la lista filtrada por "sin resolver". */
     var h = location.hash;
     if (h) {
-      if (h === "#imagenes") plegar("imagenes", true);
-      var t = $(h === "#observaciones" ? "#calendario" : h); if (t) t.scrollIntoView();
+      var t = $(h === "#observaciones" ? "#calendario" : h);
+      if (t) { if (t.closest(".plegable")) plegar(t.closest(".plegable").id, true); t.scrollIntoView() }
     }
-    return Promise.all([cargarObs().then(function () { if (h === "#observaciones") listaObs(null, "abiertas") }), cargarAportes(), cargarClimaReal(), cargarEmpresa(), cargarContratacion(), cargarValidacion(), cargarAntesDespues(7),
+    return Promise.all([cargarObs().then(function () { if (h === "#observaciones") listaObs(null, "abiertas") }), cargarSuscripciones(), cargarClimaReal(), cargarEmpresa(), cargarContratacion(), cargarValidacion(), cargarAntesDespues(7),
       cargarCamara().then(function () { if (h === "#camara") $("#camara").scrollIntoView() })]);   /* llega tarde: se vuelve a ubicar */
   });
 }).catch(function (e) { if (e.message !== "sesion") toast("Error al cargar el panel: " + e.message) });

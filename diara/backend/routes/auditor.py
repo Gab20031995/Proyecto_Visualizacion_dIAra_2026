@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 import re
 from config import ETL
-from src import metrics, store, reports, proyectos, tablero, auth, clima, imagenes as imgs, reporteria, contratista, salud_camara, ciclo_alertas, contratacion, evidencia, antes_despues, validacion_ia
+from src import metrics, store, reports, proyectos, tablero, auth, clima, imagenes as imgs, reporteria, contratista, salud_camara, ciclo_alertas, contratacion, fuente_oficial, evidencia, antes_despues, validacion_ia
 from src.etl import encuadre
 from routes.sesion import usuario_actual, proyecto_permitido
 
@@ -31,7 +31,7 @@ def contratacion_obra(p: dict = Depends(proyecto_permitido)):
     """Procedimientos de contratación de la obra (contratista, montos, fechas, fuente) y su estado de revisión, con
     sus alertas K-xx (con ciclo de vida: tablero.calculos las guarda también en obras sin registro diario)."""
     al = [a for a in tablero.calculos(p)["alertas_obra"] if a["codigo"].startswith("K-")]
-    return dict(procesos=contratacion.listar(p["id"]), estado_obra=p["estado"], alertas=al)
+    return dict(procesos=contratacion.listar(p["id"]), estado_obra=p["estado"], alertas=al, avances=fuente_oficial.avances(p["id"]))
 
 @router.get("/contratacion/{cid}/historial")
 def historial_contratacion(cid: int, p: dict = Depends(proyecto_permitido)):
@@ -211,20 +211,11 @@ def estado_observacion(i: int, e: Estado, p: dict = Depends(proyecto_permitido))
     if not store.set_observacion(p["id"], i, e.estado): raise HTTPException(404, "Observación no encontrada en este proyecto")
     return {"ok": True}
 
-# ---------- aportes ciudadanos ----------
-@router.get("/aportes")
-def aportes(p: dict = Depends(proyecto_permitido)):
-    """Todos los aportes de la obra (incluye contacto, que nunca se publica) y cuántas personas están suscritas."""
-    ap = store.aportes(p["id"]).fillna("")
-    return dict(aportes=[dict(r._asdict(), foto=f"/{r.foto}" if r.foto else "") for r in ap.itertuples(index=False)],
-                suscripciones=len(store.suscripciones(p["id"])))
-
-@router.post("/aportes/{i}")
-def estado_aporte(i: int, e: Estado, p: dict = Depends(proyecto_permitido)):
-    """Moderación: 'Revisado' publica el aporte en el sitio ciudadano; 'Descartado' lo oculta."""
-    if e.estado not in ("Revisado", "Descartado", "Pendiente"): raise HTTPException(400, "Estado no válido")
-    if not store.set_aporte(p["id"], i, e.estado): raise HTTPException(404, "Aporte no encontrado en este proyecto")
-    return {"ok": True}
+# ---------- suscripciones ----------
+@router.get("/suscripciones")
+def suscripciones(p: dict = Depends(proyecto_permitido)):
+    """Cuántas personas pidieron avisos de esta obra desde el sitio público (el contacto nunca se muestra aquí)."""
+    return dict(n=len(store.suscripciones(p["id"])))
 
 # ---------- descargas ----------
 @router.get("/reporte.pdf")

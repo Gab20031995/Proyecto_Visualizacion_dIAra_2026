@@ -63,6 +63,18 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 /* ---------- Gráficos SVG y leyendas (common.js: graficoAvance) ---------- */
 .chart{width:100%;height:auto;display:block;max-height:340px}
+/* Gráficos de avance (common.js: marcoPct): texto en colores de texto, guías finas y tenues, líneas de 2 px */
+.graf-pct text{font:11px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:var(--mu)}
+.graf-pct .et-fin{fill:var(--tx);font-weight:600}
+.graf-pct .guia{stroke:var(--bd);stroke-width:1}
+.graf-pct .serie{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.graf-pct .fin,.graf-pct .punto{stroke:var(--card);stroke-width:2}
+svg .dia-hit:hover{fill:var(--tx);fill-opacity:.05}
+/* Leyenda de líneas: un trazo corto (sólido o a guiones) en vez de un cuadrado */
+.leg i.ln{width:16px;height:0;border-radius:0;border-top:2.5px solid;vertical-align:3px;background:none}.leg i.ln.guion{border-top-style:dashed}
+.leg i.pt{width:9px;height:9px;border-radius:50%}
+/* Tooltip de los gráficos (common.js): inverso al fondo, aparece al instante junto al puntero */
+.tip-graf{position:fixed;z-index:80;pointer-events:none;max-width:300px;background:var(--tx);color:var(--card);font-size:12.5px;line-height:1.4;padding:6px 9px;border-radius:4px;box-shadow:0 3px 10px #0003;white-space:pre-line}
 .leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:8px;color:var(--mu)}.leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 
 /* ---------- Ventana emergente y aviso flotante (toast) ---------- */

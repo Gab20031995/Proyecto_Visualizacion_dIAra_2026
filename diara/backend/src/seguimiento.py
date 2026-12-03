@@ -7,7 +7,7 @@ Reúne por obra los indicadores para compararlas entre sí:
     días sin datos                            días desde el último registro de la cámara
     plazo consumido                           % del tiempo entre fecha de inicio y fin que ya pasó
     clima de los últimos 7 días               del registro consolidado (lluvia y días no aptos)
-    pendientes                                observaciones abiertas y aportes por revisar
+    pendientes                                observaciones abiertas
     empresa ejecutora                         avance que reporta en la bitácora, % del presupuesto ejecutado y
                                               días sin bitácora (src/contratista.py; las alertas C-xx van con las A-xx)
     salud de la cámara                        alertas S-xx, última foto, días sin fotos y cobertura de los últimos 7
@@ -33,7 +33,7 @@ def obra(p, hoy):
     plazo_pct, dias_restantes = _plazo(p, hoy)
     x = dict(id=p["id"], nombre=p["nombre"], institucion=p["institucion"], ubicacion=p["ubicacion"], estado_obra=p["estado"],
              datos=p["datos"], plazo_pct=plazo_pct, dias_restantes=dias_restantes, obs_abiertas=t.get("obs_abiertas", 0),
-             aportes_pendientes=t["aportes_pendientes"], ultima_imagen=(t.get("imagen") or {}).get("fecha"),
+             ultima_imagen=(t.get("imagen") or {}).get("fecha"),
              previsto=None, observado=None, brecha=None, tendencia_7d=None, productividad=None, alertas=0, alertas_altas=0,
              alertas_por_codigo={}, dias_sin_datos=None, ultima_actualizacion=None,
              alertas_camara=t["camara"]["alertas"], alertas_camara_altas=t["camara"]["alertas_altas"],
@@ -75,7 +75,7 @@ def resumen():
 
 COLUMNAS_CSV = ["id", "nombre", "institucion", "ubicacion", "estado_obra", "previsto", "observado", "brecha", "tendencia_7d",
                 "productividad", "reportado", "pct_financiero", "dias_sin_bitacora", "alertas", "alertas_altas", "dias_sin_datos", "plazo_pct", "dias_restantes", "lluvia_7d",
-                "no_aptos_7d", "obs_abiertas", "aportes_pendientes", "ultima_actualizacion", "ultima_imagen",
+                "no_aptos_7d", "obs_abiertas", "ultima_actualizacion", "ultima_imagen",
                 "alertas_camara", "alertas_camara_altas", "ultima_foto", "dias_sin_fotos", "cobertura_7d"]
 
 def csv_bytes():

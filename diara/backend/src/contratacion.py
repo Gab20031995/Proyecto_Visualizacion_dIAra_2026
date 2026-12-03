@@ -7,8 +7,8 @@ ejemplo, que Limoncito se entregó el 18/11/2026 mientras dIAra la seguía tenie
 
 Cómo entran los datos (fase 1): una PLANTILLA fija (CSV o Excel) que carga Administración. Es el "contrato de datos"
 que la Contraloría puede pedir por oficio a PROERI, la DIE o CONAVI (ver la guía). Las fases siguientes agregan
-conectores automáticos (copia semanal de E-Reporting, SICOP por número) y un asistente de IA con revisión humana;
-todos van a escribir por la misma función cargar().
+conectores (fase 2: consulta a la fuente oficial de PROERI bajo demanda del administrador, src/fuente_oficial.py;
+luego SICOP por número) y un asistente de IA con revisión humana; todos escriben por la misma función cargar_filas().
 
 Reglas:
   - La obra se indica con su id de dIAra (project_id). Nunca se empareja por nombre: hay dos puentes PROERI sobre el
@@ -26,7 +26,8 @@ Alertas K-xx (se suman a las A-xx y C-xx de la obra en metrics.resumen_obra y si
     K-02 MEDIA  el monto supera el presupuesto base en más de UMBRALES["sobrecosto_pct"] % (ALTA desde el doble)
     K-04 MEDIA  hubo licitaciones fracasadas antes para la misma obra
     K-05 ALTA   la fuente oficial da la obra por terminada y en dIAra sigue activa (o al revés: MEDIA)
-(K-03, la fecha de fin que se corre entre copias de E-Reporting, llega en la fase 2.)"""
+    K-03 MEDIA  la fecha de fin prevista se corrió hacia adelante entre dos cargas (ALTA desde 90 días). Se compara el
+                historial de cambios (contrataciones_cambios): sirve para la plantilla y para la consulta a la fuente oficial."""
 import io, re, sqlite3, unicodedata
 from contextlib import closing
 from datetime import date, datetime
@@ -154,8 +155,13 @@ def cargar(nombre, data, usuario, metodo="plantilla"):
     """Carga la plantilla. Crea o actualiza cada (obra, número) y registra cada cambio. Todo o nada: si una fila tiene
     un error, no se guarda ninguna y se informa la fila. Devuelve {nuevas, actualizadas, sin_cambios, filas}."""
     df = leer_tabla(nombre, data, [c for c, oblig, _ in COLUMNAS if oblig])
+    return cargar_filas(df.to_dict("records"), usuario, metodo, primera=2)   # fila 1 = encabezados
+
+
+def cargar_filas(registros, usuario, metodo, primera=1):
+    """Carga filas con las columnas de la plantilla (dicts). La usan la plantilla y la consulta a la fuente oficial."""
     filas = []
-    for n, f in enumerate(df.to_dict("records"), start=2):   # fila 1 = encabezados
+    for n, f in enumerate(registros, start=primera):
         try: filas.append(validar_fila(f))
         except ErrorContratista as e: raise ErrorContratacion(f"Fila {n}: {e}") from None
     res = dict(nuevas=0, actualizadas=0, sin_cambios=0, filas=len(filas))
@@ -234,6 +240,15 @@ def alertas(p, lista=None):
                 out.append(dict(codigo="K-02", gravedad="ALTA" if pct >= 2 * U["sobrecosto_pct"] else "MEDIA", periodo=n, clave=f"{n}|K-02",
                     descripcion=f"El monto de la obra ({_dinero(real, mr)}) supera en {pct:.0f} % el presupuesto base ({_dinero(base, mb)}).",
                     regla=f"Monto / presupuesto base > +{U['sobrecosto_pct']} %"))
+        # K-03: la fecha de fin prevista se corrió hacia adelante (último cambio registrado de ese campo)
+        mov = store._filas("""SELECT antes, despues, fecha, metodo FROM contrataciones_cambios WHERE contratacion_id=? AND campo='fecha_fin_prevista'
+                              AND antes IS NOT NULL AND despues IS NOT NULL ORDER BY id DESC LIMIT 1""", (k["id"],))
+        if mov and mov[0]["despues"] > mov[0]["antes"]:
+            m = mov[0]; dias = (date.fromisoformat(m["despues"]) - date.fromisoformat(m["antes"])).days
+            out.append(dict(codigo="K-03", gravedad="ALTA" if dias >= 90 else "MEDIA", periodo=f"{_f(m['antes'])} → {_f(m['despues'])}", clave=f"{n}|K-03|{m['despues']}",
+                descripcion=f"La fecha de fin prevista de {n} se corrió {dias} días: del {_f(m['antes'])} al {_f(m['despues'])} "
+                            f"(cambio registrado el {_f(m['fecha'][:10])}, por {m['metodo']}).",
+                regla="Fecha de fin prevista posterior a la anterior"))
         if (k["procesos_fracasados"] or 0) > 0:
             out.append(dict(codigo="K-04", gravedad="MEDIA", periodo=n, clave=f"{n}|K-04",
                 descripcion=f"Antes de {n} hubo {k['procesos_fracasados']} licitación(es) fracasada(s) para esta obra.",

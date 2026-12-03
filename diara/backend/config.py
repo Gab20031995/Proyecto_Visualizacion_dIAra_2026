@@ -42,7 +42,7 @@ ROOT = Path(__file__).resolve().parent.parent   # carpeta diara/
 # real). Debe definirse en el sistema o la consola, no en .env: el .env se lee más abajo, cuando DATA_DIR ya está fijado.
 DATA_DIR = Path(os.environ["DIARA_DATA_DIR"]) if os.environ.get("DIARA_DATA_DIR") else ROOT / "data"
 OBRAS_DIR = DATA_DIR / "obras"          # data/obras/<project_id>/diario.csv y camara/
-UPLOADS_DIR = DATA_DIR / "uploads"      # fotos de aportes ciudadanos
+UPLOADS_DIR = DATA_DIR / "uploads"      # fotos de aportes ciudadanos (en desuso desde dic. 2026; se conservan)
 DB_PATH = DATA_DIR / "diara.db"         # base SQLite (se crea sola; esquema en src/store.py)
 FRONTEND_DIR = ROOT / "frontend"
 
@@ -162,11 +162,25 @@ SALUD_CAMARA = {"horas_sin_fotos": 3,      # S-01: horas DEL HORARIO DE CAPTURA 
 IA = {"modelo": DATA_DIR / "ia" / "modelos" / "yolo11s.pt",  # YOLO11-s preentrenado en COCO (se descarga solo si falta)
       "imgsz": 1280,                    # resolución de inferencia: las personas en estas fotos miden 20-60 px
       "confianza": 0.25,                # puntaje mínimo de una detección
-      "clases": {0: "persona", 2: "vehiculo", 5: "vehiculo", 7: "vehiculo"},  # COCO: person, car, bus, truck
+      "iou": 0.5,                       # dos cajas de la misma clase que se superponen más que esto son el mismo objeto
+      "clases": {0: "persona"},         # COCO: de YOLO11 solo se toman las personas (person)
+      # Maquinaria y vehículos (dic. 2026): COCO no tiene maquinaria de obra y el modelo no veía la manipuladora
+      # telescópica, la retroexcavadora ni la mezcladora de Limoncito. YOLO-World (vocabulario abierto, gratuito y
+      # local) las busca por nombre. Probado en 41 fotos (docs: README, «Detección de maquinaria»). Necesita CLIP
+      # (requirements-ia.txt). El tipo que nombra a veces se equivoca (llama mezcladora a una retroexcavadora): en el
+      # panel solo se dice «maquinaria o vehículos»; el tipo queda guardado en cada caja.
+      "modelo_maquinaria": DATA_DIR / "ia" / "modelos" / "yolov8s-worldv2.pt",
+      "maquinaria": ["excavator", "telehandler", "crane", "backhoe loader", "bulldozer", "forklift",
+                     "concrete mixer truck", "dump truck", "truck", "car", "bus"],
+      "confianza_maquinaria": 0.15,     # YOLO-World puntúa más bajo que YOLO11: la manipuladora de Limoncito sale con 0.21
       "jornada": ("07:00", "17:00"),    # horario laboral para los promedios diarios y la lluvia "de jornada"
       "cambio_umbral": 20,              # diferencia de gris (0-255) para contar un píxel como "cambiado" entre fotos
       "cambio_hueco_min": 60,           # solo se comparan fotos consecutivas separadas por hasta estos minutos
       "muestras_por_dia": 3}            # fotos anotadas con cajas que se guardan por día (para revisar a ojo)
+# Fuente oficial de PROERI (src/fuente_oficial.py): capa pública de ArcGIS que usa el tablero E-Reporting. Se consulta
+# solo cuando el administrador lo pide, una obra a la vez, con pausa entre pedidos (la fuente no publica términos de uso).
+FUENTE_OFICIAL = {"url": "https://services9.arcgis.com/nPkoyeK3ENVhK9Rd/arcgis/rest/services/Seguimiento_de_Proyectos_V3_WFL1_vista/FeatureServer/",
+                  "pausa_s": 1.0, "timeout_s": 30}
 # Programador interno (src/programador.py): con el servidor encendido revisa cada 10 min y envía lo que toca.
 # 0 = apagado (entonces hay que programar backend/enviar_reportes.py en el sistema operativo).
 REPORTES_AUTOMATICOS = os.environ.get("REPORTES_AUTOMATICOS", "1") == "1"

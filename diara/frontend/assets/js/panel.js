@@ -73,7 +73,7 @@ function lineaVigencia(p) {
     "Sin datos nuevos hace " + p.datos_dias + " días: los indicadores son del " + fmtFecha(p.camara.ultima_foto)) + "</div>";
 }
 /* Texto del enlace según la sección del panel a la que lleva cada motivo (tablero.atencion) */
-var IR_A = { camara: "Ver cámara", bandeja: "Ver alertas", observaciones: "Ver observaciones", aportes: "Revisar aportes" };
+var IR_A = { camara: "Ver cámara", bandeja: "Ver alertas", observaciones: "Ver observaciones" };
 /* Una línea por obra con todos sus motivos (de más a menos grave); el punto y el enlace son los del motivo más grave.
    P = tarjetas; url(p, seccion) = enlace al panel. Las obras de ejemplo (datos sintéticos) no cuentan. */
 function listaAtencion(P, url) {

@@ -5,7 +5,7 @@ Uso (desde la raíz del proyecto):
 
 Qué hace este archivo:
   1. Registra todos los routers de la API (carpeta routes/):
-       publico  -> sitio ciudadano (resumen de obras, aportes, suscripciones)
+       publico  -> sitio ciudadano (resumen de obras, galería, suscripciones)
        sesion   -> login, logout, usuario actual y dependencias de permisos
        auditor  -> panel de cada proyecto (/api/auditor/{pid}/...), Home del auditor e imágenes de cámara
        admin    -> administración (proyectos, usuarios, clima, reportes)
@@ -22,11 +22,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from config import FRONTEND_DIR, UPLOADS_DIR
+from config import FRONTEND_DIR
 from routes import publico, sesion, auditor, admin, camaras, contratista
 from src import auth, programador
 
-UPLOADS_DIR.mkdir(parents=True, exist_ok=True)  # carpeta de fotos de aportes ciudadanos (debe existir al arrancar)
 # /docs y /openapi.json describen TODAS las rutas del sistema: apagadas salvo que se pida (DIARA_DOCS=1 en desarrollo)
 _DOCS = os.environ.get("DIARA_DOCS") == "1"
 @asynccontextmanager

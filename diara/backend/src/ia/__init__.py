@@ -1,7 +1,7 @@
 """Análisis de imágenes con IA (fase de investigación, sobre las fotos curadas del ETL; ver src/etl).
 
 Módulos:
-    actividad.py   personas y vehículos por foto (YOLO preentrenado) + índice de cambio entre fotos consecutivas,
+    actividad.py   personas (YOLO11) y maquinaria o vehículos (YOLO-World) por foto + índice de cambio entre fotos consecutivas,
                    resumen diario y cruce con la lluvia -> tabla ia_actividad y data/etl/<proyecto>/actividad_*.csv
 
 Igual que el ETL, trabaja en tablas propias (ia_*) y no cambia el panel, las alertas ni los reportes de la aplicación.

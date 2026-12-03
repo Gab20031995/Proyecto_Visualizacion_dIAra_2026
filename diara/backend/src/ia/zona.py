@@ -52,9 +52,26 @@ def apoyo(caja, ancho, alto):
     return ((caja[0] + caja[2]) / 2 / ancho, caja[3] / alto)
 
 
+def _iou(a, b):
+    """Superposición de dos cajas [x1, y1, x2, y2]: área común / área total (0 = separadas, 1 = idénticas)."""
+    ix = max(0, min(a[2], b[2]) - max(a[0], b[0])); iy = max(0, min(a[3], b[3]) - max(a[1], b[1])); i = ix * iy
+    u = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - i
+    return i / u if u > 0 else 0
+
+
+def sin_duplicados(cajas, umbral=0.5):
+    """Quita las cajas repetidas: el detector a veces marca dos veces el mismo objeto con cajas casi iguales (en
+    Limoncito, una persona contada como 2). De dos cajas de la misma clase que se superponen más del umbral, queda la
+    de mayor confianza. Igual que config.IA["iou"] al detectar, pero sirve para las cajas ya guardadas."""
+    quedan = []
+    for d in sorted(cajas, key=lambda x: -(x.get("conf") or 0)):
+        if not any(q["clase"] == d["clase"] and _iou(q["caja"], d["caja"]) > umbral for q in quedan): quedan.append(d)
+    return quedan
+
+
 def contar(cajas, ancho, alto, poligono):
-    """(personas, vehículos) de una foto, contando solo lo que cae en la zona (o todo, sin zona)."""
-    ok = [d for d in cajas if not poligono or dentro(*apoyo(d["caja"], ancho, alto), poligono)]
+    """(personas, vehículos) de una foto, sin cajas repetidas y contando solo lo que cae en la zona (o todo, sin zona)."""
+    ok = [d for d in sin_duplicados(cajas) if not poligono or dentro(*apoyo(d["caja"], ancho, alto), poligono)]
     return sum(d["clase"] == "persona" for d in ok), sum(d["clase"] == "vehiculo" for d in ok)
 
 
