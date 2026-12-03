@@ -49,3 +49,38 @@ function seguirScroll() {
   }
   addEventListener("scroll", marcar, { passive: true }); addEventListener("resize", marcar); marcar();
 }
+
+/* Barra apilada de actividad observada para las tarjetas (VIS-01, docs/cairo_aplicado_a_diara.md). La usan las obras
+   cuyo avance físico no se mide. a = tarjeta.actividad (backend: metrics.actividad sin la serie). Muestra CONTEOS y no
+   un porcentaje: con un solo día que se puede juzgar, "100 %" escondería que los demás quedaron sin evidencia. */
+function barraActividad(a) {
+  if (!a || !a.dias_habiles) return '<p class="mu" style="margin:0">Sin días hábiles con fotos aptas en los últimos 30 días del registro.</p>';
+  var t = a.dias_habiles, seg = [[a.dias_activos, "var(--ok)", "con actividad visible"], [a.dias_quietos, "tx-al", "sin actividad visible"],   /* tx-al: rayas (VIS-07) */
+                                 [a.dias_sin_evidencia, "var(--mu)", "sin evidencia"]];
+  var titulo = seg.filter(function (s) { return s[0] }).map(function (s) { return s[0] + " " + s[2] }).join(" · ");
+  return '<div class="act-barra" role="img" aria-label="' + esc(titulo) + '" title="' + esc(titulo) + '">' +
+    seg.map(function (s) { return s[0] ? '<i' + (s[1].indexOf("tx-") === 0 ? ' class="' + s[1] + '" style="width:' + (100 * s[0] / t) + '%"' : ' style="width:' + (100 * s[0] / t) + "%;background:" + s[1] + '"') + "></i>" : "" }).join("") + "</div>" +
+    '<div class="mu">Actividad visible ' + a.dias_activos + " de " + t + " días hábiles" + (a.dias_sin_evidencia ? " · " + a.dias_sin_evidencia + " sin evidencia" : "") + "</div>";   /* la fecha del dato la dice la línea de la cámara (o de vigencia) */
+}
+
+/* ---------- Vigencia de los datos y "Requiere atención" (Home del auditor y Administración) ----------
+   p = tarjeta de /api/mis-proyectos o /api/admin/proyectos (backend: src/tablero.py). */
+/* Línea que avisa que los indicadores de la tarjeta son viejos. Va ARRIBA de los indicadores: si el dato tiene
+   148 días, eso es lo primero que hay que leer (Cairo: lo que se percibe primero no debe tranquilizar en falso). */
+function lineaVigencia(p) {
+  if (p.datos_vigentes) return "";
+  return '<div class="vigencia">' + (p.datos_dias == null ? "Todavía no se ha recibido ninguna foto" :
+    "Sin datos nuevos hace " + p.datos_dias + " días: los indicadores son del " + fmtFecha(p.camara.ultima_foto)) + "</div>";
+}
+/* Texto del enlace según la sección del panel a la que lleva cada motivo (tablero.atencion) */
+var IR_A = { camara: "Ver cámara", bandeja: "Ver alertas", observaciones: "Ver observaciones" };
+/* Una línea por obra con todos sus motivos (de más a menos grave); el punto y el enlace son los del motivo más grave.
+   P = tarjetas; url(p, seccion) = enlace al panel. Las obras de ejemplo (datos sintéticos) no cuentan. */
+function listaAtencion(P, url) {
+  var L = P.filter(function (p) { return !p.ejemplo && p.atencion && p.atencion.length });
+  return L.length ? L.map(function (p) {
+    var m = p.atencion[0];
+    return '<div class="aviso"><span class="pto ' + m.nivel + '" aria-hidden="true"></span><span><b>' + esc(p.nombre) + "</b>: " +
+      p.atencion.map(function (x) { return esc(x.texto) }).join(" · ") + '</span><a class="link" href="' + url(p, m.seccion) + '">' + IR_A[m.seccion] + " →</a></div>"
+  }).join("") : '<p class="vacio-msg">Nada pendiente por ahora.</p>';
+}

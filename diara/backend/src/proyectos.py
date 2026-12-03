@@ -97,6 +97,12 @@ def carpeta(pid):
     """Carpeta de datos de la obra: diario.csv y camara/ (imágenes)."""
     return OBRAS_DIR / pid
 
+def es_ejemplo(pid):
+    """True si la obra es de DEMOSTRACIÓN: sus fotos son sintéticas, generadas por make_data.py (que deja la lista en
+    data/obras/<id>/camara/indice.csv). Las obras reales (fotos del ETL o de la API de cámaras) no tienen ese archivo.
+    El sitio público no muestra obras de ejemplo (routes/publico.py); el panel de la CGR sí, para probar el sistema."""
+    return (OBRAS_DIR / pid / "camara" / "indice.csv").is_file()
+
 def tiene_datos(pid):
     """La obra tiene registro diario de la IA (avance, recursos detectados)."""
     return (OBRAS_DIR / pid / "diario.csv").is_file()

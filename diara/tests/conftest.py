@@ -2,7 +2,7 @@
 
 REGLA PRINCIPAL: las pruebas NUNCA tocan los datos reales (data/diara.db, data/obras/...).
 Para eso, ANTES de que se importe config.py, se define DIARA_DATA_DIR con una carpeta temporal nueva. config.py
-toma de ahí DATA_DIR, la base, las fotos de las obras y los aportes. Por eso este archivo define las variables de
+toma de ahí DATA_DIR, la base, las fotos de las obras y las subidas. Por eso este archivo define las variables de
 entorno en la parte de arriba, antes de cualquier "import config" o "from src import ...".
 
 La carpeta temporal recibe una copia de data/proyectos.csv: al primer uso, la base de prueba se crea sola con los
@@ -76,3 +76,4 @@ def contratista():
     uid = store.crear_usuario(correo, "Ingeniería de prueba", clave, rol="contratista", empresa="Constructora de prueba")
     store.asignar("P-001", [uid], rol="contratista")
     return correo, clave
+

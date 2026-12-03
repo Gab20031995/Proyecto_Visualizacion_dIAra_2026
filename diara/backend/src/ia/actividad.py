@@ -1,12 +1,15 @@
 """Actividad en obra a partir de las fotos curadas: dos señales independientes por foto, resumen diario y cruce con la lluvia.
 
-1. Detección (YOLO11-s preentrenado en COCO, sin entrenar con fotos de la obra):
-       personas y vehículos (auto, bus, camión) con puntaje >= config.IA["confianza"].
+1. Detección (modelos preentrenados, sin entrenar con fotos de la obra):
+       personas con YOLO11-s (COCO), puntaje >= config.IA["confianza"];
+       maquinaria y vehículos con YOLO-World, que los busca por nombre (config.IA["maquinaria"]: excavadora,
+       manipuladora telescópica, grúa, retroexcavadora, mezcladora, volqueta, camión, auto...), puntaje >=
+       config.IA["confianza_maquinaria"]. Cada caja de vehículo guarda su tipo ("tipo"), pero el tipo es orientativo.
        Antes de detectar se realza el contraste (autocontraste 1 %): mejora las fotos opacas de esta cámara.
    Límite conocido (probado en Limoncito): funciona con el patio abierto (feb.-abr. 2026); desde abril el área está
    techada, oscura y medio tapada por un muro y un andamio, y el modelo NO ve a los obreros (ni con puntaje 0.08).
    Para esa etapa hay que entrenar con fotos etiquetadas de esta cámara; estas detecciones sirven de pre-etiquetado.
-   COCO no tiene maquinaria de obra (retroexcavadora, grúa): solo se cuentan vehículos.
+   Hasta dic. 2026 se usaba solo COCO, que no tiene maquinaria de obra: no veía la manipuladora ni la mezcladora.
 2. Índice de cambio (no depende del detector): % de píxeles que cambiaron respecto de la foto ANTERIOR del mismo día
    (si están separadas por <= cambio_hueco_min). Gris 160x120, desenfoque y normalización por el brillo medio para
    que una nube o un cambio de luz general pese menos. Mide movimiento: personas, máquinas, material, pero también
@@ -25,7 +28,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from config import IA, ETL, DATA_DIR
 from src import store, etl
 
-NOMBRE_MODELO = IA["modelo"].stem  # se guarda en cada fila: si se cambia el modelo, se reprocesa
+# Se guarda en cada fila: si cambia algún modelo, se reprocesa
+NOMBRE_MODELO = IA["modelo"].stem + "+" + IA["modelo_maquinaria"].stem
 
 _ESQUEMA = """
 CREATE TABLE IF NOT EXISTS ia_actividad(drive_id TEXT PRIMARY KEY, project_id TEXT, fecha TEXT, hora TEXT, modelo TEXT,
@@ -38,20 +42,33 @@ def preparar():
     with closing(store._c()) as c: c.executescript(_ESQUEMA)
 
 def cargar_modelo():
-    """YOLO desde data/ia/modelos/. Si el archivo no existe, Ultralytics lo descarga a esa ruta (≈19 MB)."""
-    from ultralytics import YOLO  # import local: el resto de la app no necesita PyTorch
+    """(YOLO11 para personas, YOLO-World para maquinaria) desde data/ia/modelos/. Si un archivo no existe, Ultralytics
+    lo descarga a esa ruta (≈19 MB y ≈25 MB). set_classes usa CLIP la primera vez (se descarga a la caché del usuario)."""
+    from ultralytics import YOLO, YOLOWorld  # import local: el resto de la app no necesita PyTorch
     IA["modelo"].parent.mkdir(parents=True, exist_ok=True)
-    return YOLO(str(IA["modelo"]))
+    mundo = YOLOWorld(str(IA["modelo_maquinaria"])); mundo.set_classes(IA["maquinaria"])
+    return YOLO(str(IA["modelo"])), mundo
 
 def _preparada(ruta):
     """Imagen curada con contraste realzado (lo que ve el detector)."""
     return ImageOps.autocontrast(Image.open(DATA_DIR / ruta).convert("RGB"), cutoff=1)
 
-def detectar(modelo, imagen):
-    """Detecciones de personas y vehículos: [{clase, conf, caja [x1,y1,x2,y2]}]."""
-    r = modelo.predict(imagen, imgsz=IA["imgsz"], conf=IA["confianza"], classes=list(IA["clases"]), verbose=False)[0]
+def detectar_personas(modelo, imagen):
+    """Personas con YOLO11 (imagen con contraste realzado): [{clase: "persona", conf, caja [x1,y1,x2,y2]}]."""
+    r = modelo.predict(imagen, imgsz=IA["imgsz"], conf=IA["confianza"], iou=IA["iou"], classes=list(IA["clases"]), verbose=False)[0]
     return [dict(clase=IA["clases"][int(k)], conf=round(s, 3), caja=[round(v) for v in b])
             for b, s, k in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist(), r.boxes.cls.tolist())]
+
+def detectar_maquinaria(mundo, ruta):
+    """Maquinaria y vehículos con YOLO-World sobre la foto curada tal cual (así se probó):
+    [{clase: "vehiculo", tipo, conf, caja}]."""
+    r = mundo.predict(str(DATA_DIR / ruta), imgsz=IA["imgsz"], conf=IA["confianza_maquinaria"], iou=IA["iou"], verbose=False)[0]
+    return [dict(clase="vehiculo", tipo=IA["maquinaria"][int(k)], conf=round(s, 3), caja=[round(v) for v in b])
+            for b, s, k in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist(), r.boxes.cls.tolist())]
+
+def detectar(modelos, ruta):
+    """Personas + maquinaria y vehículos de una foto curada (ruta relativa a data/)."""
+    return detectar_personas(modelos[0], _preparada(ruta)) + detectar_maquinaria(modelos[1], ruta)
 
 def _firma(ruta):
     """Versión reducida y normalizada de la foto para comparar con la siguiente (ver índice de cambio)."""
@@ -72,11 +89,11 @@ def _cambios(fotos):
     return out
 
 def _muestra(pid, f, dets):
-    """Guarda la foto con sus cajas (rojo persona, celeste vehículo) en data/etl/<proyecto>/ia_muestras/."""
+    """Guarda la foto con sus cajas (rojo persona, celeste maquinaria o vehículo) en data/etl/<proyecto>/ia_muestras/."""
     im = _preparada(f["ruta_curada"]); d = ImageDraw.Draw(im)
     for x in dets:
         d.rectangle(x["caja"], outline="red" if x["clase"] == "persona" else "cyan", width=3)
-        d.text((x["caja"][0], x["caja"][1] - 12), f"{x['clase']} {x['conf']:.2f}", fill="yellow")
+        d.text((x["caja"][0], x["caja"][1] - 12), f"{x.get('tipo') or x['clase']} {x['conf']:.2f}", fill="yellow")
     salida = ETL["dir"] / pid / "ia_muestras"; salida.mkdir(parents=True, exist_ok=True)
     im.save(salida / f"{f['fecha']}_{f['archivo']}", quality=85)
 
@@ -98,7 +115,7 @@ def analizar(pid, desde=None, hasta=None, limite=None, avance=None):
                              VALUES(?,?,?,?,?,?,?,?,?)""", filas)
         filas.clear()
     for i, f in enumerate(pendientes, 1):
-        dets = detectar(modelo, _preparada(f["ruta_curada"]))
+        dets = detectar(modelo, f["ruta_curada"])
         n = lambda clase: sum(1 for x in dets if x["clase"] == clase)
         filas.append((f["drive_id"], pid, f["fecha"], f["hora"], NOMBRE_MODELO, n("persona"), n("vehiculo"),
                       max((x["conf"] for x in dets), default=None), json.dumps(dets)))

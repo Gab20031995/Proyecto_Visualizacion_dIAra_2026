@@ -3,6 +3,10 @@
   Página de acceso (ruta /login). La misma para auditores, administradores y empresas ejecutoras: el servidor decide a dónde ir según el rol.
   Lógica en assets/js/login.js · API: POST /api/login (backend/routes/sesion.py).
   Si ya hay sesión, el backend redirige directo al panel sin mostrar esta página.
+  Diseño: una foto real de las obras de FONDO, a pantalla completa, que cambia cada 3 s al azar (assets/js/galeria.js:
+  fotos públicas reducidas y sin metadatos + las elegidas a mano de la portada). Encima, una tarjeta centrada
+  con el logo, el formulario y el enlace para volver al sitio público. Abajo a la izquierda, de qué obra es la foto.
+  Con "reducir movimiento" activado la foto no cambia.
 -->
 <html lang="es">
 <head>
@@ -12,36 +16,81 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230b5cab%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-size=%2215%22 font-family=%22sans-serif%22 font-weight=%22700%22 fill=%22white%22 text-anchor=%22middle%22%3EIA%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/css/base.css">
 <style>
-.login{max-width:420px;margin:7vh auto 0}
-.login .card{padding:24px}
-.err{color:var(--al);font-size:13px;min-height:20px;margin:8px 0 0}
+/* Tarjeta centrada vertical y horizontalmente, sobre la foto de fondo */
+body{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px 64px;background:#0d1117}
+body::before{display:none}   /* sin encabezado: no hace falta la franja de la zona segura superior */
+
+/* Fondo: fotos apiladas a pantalla completa, solo la actual visible (transición de opacidad).
+   Un velo oscuro encima asegura que la tarjeta y el pie se lean sobre cualquier foto. */
+.fondo{position:fixed;inset:0;z-index:0;overflow:hidden;background:#0d1117}
+.fondo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.2s ease;transform:scale(1.03)}
+.fondo img.on{opacity:1}
+.fondo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0d111766 0%,#0d111733 40%,#0d1117b3 100%)}
+.pie-foto{position:fixed;z-index:1;left:max(20px,env(safe-area-inset-left,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));right:20px;
+  color:#fff;font-size:13px;line-height:1.4;text-shadow:0 1px 3px #000c;margin:0}
+.pie-foto b{font-family:var(--serif);font-size:16px;font-weight:600;display:block}
+
+/* Tarjeta del formulario */
+.acceso{position:relative;z-index:2;width:100%;max-width:420px;background:var(--card);border:1px solid var(--bd);border-radius:var(--radio);
+  padding:36px 34px;margin:0;box-shadow:0 18px 50px #0006}   /* sin el relleno de "main" de base.css */
+.acceso .logo{font-size:26px;margin-bottom:24px;display:inline-block}
+.acceso h1{font-size:32px;line-height:1.1;margin:0 0 6px}
+.acceso .volver{display:inline-block;margin-top:22px;font-size:14px;color:var(--mu);text-decoration:none}
+.acceso .volver:hover{color:var(--tx);text-decoration:underline}
+.err{color:var(--al-t);font-size:13px;min-height:20px;margin:8px 0 0}
+
+@media(max-width:520px){.acceso{padding:28px 22px}.pie-foto{font-size:12px}.pie-foto b{font-size:14px}}
+@media (prefers-reduced-motion:reduce){.fondo img{transition:none}}
 </style>
 </head>
 <body>
-<header>
+<div class="fondo" id="fondo" aria-hidden="true"></div>
+<p class="pie-foto" id="pie-foto"></p>
+<main class="acceso">
   <a class="logo" href="/" id="ir-inicio">d<span>IA</span>ra</a>
-  <span class="grow"></span>
-  <a class="btn" href="/" id="ir-inicio2">← Volver al sitio</a>
-</header>
-<main>
-  <div class="login">
-    <form class="card" id="f" novalidate>
-      <span class="chip">Acceso restringido</span>
-      <h1 style="font-size:22px;margin-top:10px">🔐 Acceso CGR</h1>
-      <p class="mu" style="margin-top:0">Auditores, administradores y empresas ejecutoras ingresan con su correo. Cada persona ve los proyectos que tiene asignados.</p>
-      <label for="em">Correo institucional</label>
-      <input id="em" type="email" placeholder="nombre@cgr.go.cr" autocomplete="username" required>
-      <label for="pw">Contraseña</label>
-      <input id="pw" type="password" autocomplete="current-password" required>
-      <!-- Mensajes de error (role="alert": los lectores de pantalla los anuncian) -->
-      <p class="err" id="err" role="alert"></p>
-      <button class="pri" type="submit" id="btn" style="width:100%">Ingresar al panel</button>
-      <p class="mu" style="margin:14px 0 0">La sesión se cierra automáticamente después de 8 horas.</p>
-    </form>
-  </div>
+  <form id="f" novalidate>
+    <h1>Ingresar</h1>
+    <p class="mu" style="margin-top:0">Panel de fiscalización, para el personal de la Contraloría y las empresas ejecutoras.</p>
+    <label for="em">Correo</label>
+    <input id="em" type="email" placeholder="nombre@cgr.go.cr" autocomplete="username" required>
+    <label for="pw">Contraseña</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <!-- Mensajes de error (role="alert": los lectores de pantalla los anuncian) -->
+    <p class="err" id="err" role="alert"></p>
+    <button class="pri" type="submit" id="btn" style="width:100%">Ingresar</button>
+  </form>
+  <a class="volver" href="/" id="ir-inicio2">← Volver al sitio público</a>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="assets/js/common.js"></script>
 <script src="assets/js/login.js"></script>
+<script src="assets/js/evolucion.js"></script>
+<script src="assets/js/galeria.js"></script>
+<script>
+/* Foto de fondo que cambia cada FOTO_MS, en orden al azar (galeria.js ya entrega las fotos mezcladas). Se usan dos
+   <img> que se alternan: mientras una se ve, la otra carga la siguiente; el cambio se hace cuando la nueva ya cargó. */
+(function () {
+  var FOTO_MS = 3000, fondo = document.getElementById("fondo"), pie = document.getElementById("pie-foto");
+  var quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var capas = [document.createElement("img"), document.createElement("img")], vis = 0;
+  capas.forEach(function (im) { im.alt = ""; fondo.appendChild(im) });
+  function pieDe(f) { pie.innerHTML = "<b>" + esc(f.obra) + "</b>" + esc(f.lugar + " · " + fechaLarga(f.fecha) + (f.hora ? ", " + f.hora : "")) }
+  cargarGaleria(function (F) {
+    if (!F.length) return;
+    var i = 0;
+    function mostrar(f, alListo) {
+      var sig = capas[1 - vis];
+      sig.onload = function () { sig.classList.add("on"); capas[vis].classList.remove("on"); vis = 1 - vis; pieDe(f); if (alListo) alListo() };
+      sig.onerror = function () { if (alListo) alListo() };   /* foto que no carga: se salta en la próxima vuelta */
+      sig.src = f.url;
+    }
+    mostrar(F[0]);
+    if (quieto || F.length < 2) return;   /* sin animación: queda la primera */
+    (function avanzar() {
+      setTimeout(function () { i = (i + 1) % F.length; if (document.hidden) return avanzar(); mostrar(F[i], avanzar) }, FOTO_MS);
+    })();
+  });
+})();
+</script>
 </body>
 </html>

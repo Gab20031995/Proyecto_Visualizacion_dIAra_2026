@@ -1,0 +1,156 @@
+{
+ "codigo": "MEP-CE-029",
+ "consultado": "2026-12-03T00:57:25",
+ "fuente": "https://services9.arcgis.com/nPkoyeK3ENVhK9Rd/arcgis/rest/services/Seguimiento_de_Proyectos_V3_WFL1_vista/FeatureServer/",
+ "obra": [
+  {
+   "OBJECTID": 207,
+   "Beneficiarios": 553,
+   "Monto_Dolares": 12858498.02,
+   "Proyecto": "Centro Educativo Escuela Barrio Limoncito",
+   "Institucion": "MEP",
+   "Descripción": "Se realizará construcción del centro educativo Barrio Limoncito que incluye: Obra nueva no prototipo: construcción de edificio atípico de 4 niveles, sótano y azotea; obras complementarias; construcción de sistema electromecánico, el cual incluye acometida",
+   "Coordenada_X_wgs84": -83.041633,
+   "Coordenada_Y_wgs84": 9.982513,
+   "Coordenada_X_crtm05": 605074.4898411885,
+   "Coordenada_Y_crtm05": 1103962.5879616637,
+   "Fecha_FinalEstimada": 1795068000000,
+   "Proyecto_CicloVida": "Finalizado",
+   "Ejecucion": 0,
+   "Codigo_PROERI": "MEP-CE-029",
+   "Provincia": "Limón",
+   "Canton": "Limón",
+   "Distrito": "Limón",
+   "AvanceCicloVida": 95,
+   "Tipologia": "Centros Educativos",
+   "Subestado": "Proyecto finalizado",
+   "GlobalID": "43ebc50a-ebf8-41a9-8871-a33524edccbd",
+   "BanderaAzul": 1,
+   "EntregaBandera": 1765864800000
+  }
+ ],
+ "vinculos": [
+  {
+   "Codigo_PROERI_FK": "MEP-CE-029",
+   "NumeroLicitacion_FK": "2024CPI-0002-PROERI-MEP",
+   "RID": 3117,
+   "MontoAdjudicado": null,
+   "EmpresaAdjudicada": null,
+   "FechaAdjudicacion": null,
+   "GlobalID": "ebee4ae3-9355-4a93-ab5c-dc3254146d31",
+   "Helper": "MEP-CE-0292024CPI-0002-PROERI-MEP"
+  },
+  {
+   "Codigo_PROERI_FK": "MEP-CE-029",
+   "NumeroLicitacion_FK": "2024LPI-0002-PROERI-MEP",
+   "RID": 3118,
+   "MontoAdjudicado": null,
+   "EmpresaAdjudicada": null,
+   "FechaAdjudicacion": null,
+   "GlobalID": "8c1d011e-095e-49bc-85c2-15c47b79b0ba",
+   "Helper": "MEP-CE-0292024LPI-0002-PROERI-MEP"
+  },
+  {
+   "Codigo_PROERI_FK": "MEP-CE-029",
+   "NumeroLicitacion_FK": "2024LPI-0026-PROERI-MEP",
+   "RID": 3949,
+   "MontoAdjudicado": 12858498.02,
+   "EmpresaAdjudicada": "Constructora Navarro y Avilés S.A",
+   "FechaAdjudicacion": 1741759200000,
+   "GlobalID": "a70160d3-5a1c-4e7e-9d5a-4c5d474a464b",
+   "Helper": "MEP-CE-0292024LPI-0026-PROERI-MEP"
+  }
+ ],
+ "licitaciones": [
+  {
+   "OBJECTID": 2894,
+   "NúmeroLicitacion": "2024LPI-0026-PROERI-MEP",
+   "NombreProceso": "Contratación de construcción para la Escuela Barrio Limoncito",
+   "FechaPublicacion": 1731477600000,
+   "Tipo": "Licitación Pública Internacional - Obras",
+   "MontoAdjudicado": 12813927.84,
+   "EstadoProceso": "En Ejecución",
+   "FechaRecepcionOfertas": 1754028000000,
+   "FechaAperturaOfertas": null,
+   "FechaInicioContrato": 1753164000000,
+   "FechaFinalContrato": "11/19/2026",
+   "FechaEvaluacionOfertas": 1736316000000,
+   "EmpresaAdjudicada": "Constructora Navarro y Aviles S.A",
+   "NumeroContrato": "88",
+   "FechaOrdenInicio": null,
+   "FechaRecepcion": null,
+   "Observaciones": null,
+   "FechaAdjudicada": 1741586400000
+  },
+  {
+   "OBJECTID": 2903,
+   "NúmeroLicitacion": "2024CPI-0002-PROERI-MEP",
+   "NombreProceso": "Contratación de la supervisión de obras de centros educativos de las Regiones Central, Chorotega, Huetar Norte, Huetar Caribe, Brunca y Pacífico Central, por líneas únicas",
+   "FechaPublicacion": 1734588000000,
+   "Tipo": "Concurso Público Internacional ",
+   "MontoAdjudicado": null,
+   "EstadoProceso": "En Ejecución",
+   "FechaRecepcionOfertas": 1738044000000,
+   "FechaAperturaOfertas": null,
+   "FechaInicioContrato": null,
+   "FechaFinalContrato": null,
+   "FechaEvaluacionOfertas": 1738044000000,
+   "EmpresaAdjudicada": "Lote 4: Sondeos, Estructura y Geotecnia S.L.\nLote 1,2,3,5,6: Consorcio CC para centros educativos (CSI Ingenieros - Cacisa S.A)\n",
+   "NumeroContrato": "111",
+   "FechaOrdenInicio": null,
+   "FechaRecepcion": null,
+   "Observaciones": null,
+   "FechaAdjudicada": 1751608800000
+  },
+  {
+   "OBJECTID": 3060,
+   "NúmeroLicitacion": "2024LPI-0002-PROERI-MEP",
+   "NombreProceso": "Contratación de construcción para la escuela Barrio Limoncito, Región Huetar Caribe.",
+   "FechaPublicacion": 1723010400000,
+   "Tipo": "Licitación Pública Internacional - Obras",
+   "MontoAdjudicado": null,
+   "EstadoProceso": "Infructuoso",
+   "FechaRecepcionOfertas": 1707458400000,
+   "FechaAperturaOfertas": null,
+   "FechaInicioContrato": null,
+   "FechaFinalContrato": null,
+   "FechaEvaluacionOfertas": 1726034400000,
+   "EmpresaAdjudicada": null,
+   "NumeroContrato": "5",
+   "FechaOrdenInicio": null,
+   "FechaRecepcion": null,
+   "Observaciones": null,
+   "FechaAdjudicada": null
+  }
+ ],
+ "avances": [
+  {
+   "OBJECTID": 184,
+   "FechaReporte": 1767160800000,
+   "EstadoActual": "En Ejecución",
+   "AvanceFisico": 37,
+   "Codigo_PROERI_FK": "MEP-CE-029"
+  },
+  {
+   "OBJECTID": 192,
+   "FechaReporte": 1769839200000,
+   "EstadoActual": "En Ejecución",
+   "AvanceFisico": 41.2,
+   "Codigo_PROERI_FK": "MEP-CE-029"
+  },
+  {
+   "OBJECTID": 506,
+   "FechaReporte": 1772258400000,
+   "EstadoActual": "En Ejecución",
+   "AvanceFisico": 41.2,
+   "Codigo_PROERI_FK": "MEP-CE-029"
+  },
+  {
+   "OBJECTID": 718,
+   "FechaReporte": 1788069600000,
+   "EstadoActual": "En Ejecución",
+   "AvanceFisico": 95,
+   "Codigo_PROERI_FK": "MEP-CE-029"
+  }
+ ]
+}

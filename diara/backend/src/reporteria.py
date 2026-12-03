@@ -29,7 +29,7 @@ from datetime import date, datetime, timedelta
 from email.message import EmailMessage
 from email.utils import make_msgid
 from config import UMBRALES, REPORTES, APP_URL, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, SMTP_SEGURIDAD
-from src import metrics, store, proyectos, tablero, imagenes, clima, reporte_pdf, auth, salud_camara
+from src import metrics, store, proyectos, tablero, imagenes, clima, reporte_pdf, auth, salud_camara, contratacion
 from src.clima.comun import ahora_cr
 from config import DATA_DIR
 from PIL import Image as PILImage
@@ -183,22 +183,39 @@ def _camara(s, desde, hasta):
                 cambios=[dict(fecha=date.fromisoformat(c["fecha"]).strftime("%d/%m/%Y"), clasificacion=c["clasificacion"], estado=c["estado"])
                          for c in s["cambios_encuadre"] if _en(c["fecha"], desde, hasta) or c["estado"] == "Por revisar"])
 
+def _ficha(p):
+    """Ficha de la obra. Contratista, número, monto y plazo salen de la contratación VERIFICADA (src/contratacion.py)
+    si la hay; si no, de los campos del proyecto. Lo que solo está "Propuesto" no se informa como dato oficial."""
+    f = dict(institucion=p["institucion"], contratista=p.get("contratista"), contratacion=p.get("contratacion"), monto=_monto(p.get("monto_crc")),
+             cronograma=p.get("cronograma"), camara=p.get("camara"),
+             plazo=" al ".join(date.fromisoformat(x).strftime("%d/%m/%Y") for x in (p.get("fecha_inicio"), p.get("fecha_fin")) if x) or None,
+             coordenadas=f"{p['lat']:.5f}, {p['lng']:.5f}" if p.get("lat") is not None else None, entrega=None, fuente=None)
+    ver = [k for k in contratacion.listar(p["id"]) if k["revision"] == "Verificado"]
+    if ver:
+        k = ver[0]; fd = lambda v: date.fromisoformat(v).strftime("%d/%m/%Y") if v else None
+        mon = {"USD": "US$ ", "CRC": "CRC "}.get(k["moneda"], (k["moneda"] or "") + " ")
+        f.update(contratista=k["contratista"] or f["contratista"], contratacion=k["numero"],
+                 monto=mon + f"{k['monto_adjudicado']:,.0f}".replace(",", " ") if k["monto_adjudicado"] else f["monto"],
+                 plazo=" al ".join(x for x in (fd(k["fecha_inicio"] or k["fecha_adjudicacion"]), fd(k["fecha_fin_prevista"])) if x) or f["plazo"],
+                 entrega=fd(k["fecha_entrega"]), fuente=f"{k['fuente']} (verificado)")
+    return f
+
 def datos_proyecto(p, desde, hasta):
-    """Todo lo de un proyecto que va al PDF. Los indicadores son al último dato disponible; observaciones, aportes y
+    """Todo lo de un proyecto que va al PDF. Los indicadores son al último dato disponible; observaciones y
     clima se filtran por el período (las observaciones sin resolver se incluyen siempre)."""
-    pid = p["id"]; salud = salud_camara.resumen(p); tj = tablero.tarjeta(p, salud)
+    # Un solo cálculo por obra (tablero.calculos, en caché): tarjeta, alertas, salud de la cámara y resumen
+    pid = p["id"]; calc = tablero.calculos(p); salud = calc["salud"]; tj = tablero.tarjeta(p, calc); al = calc["alertas_obra"]
     x = dict(id=pid, nombre=p["nombre"], ubicacion=p["ubicacion"], institucion=p["institucion"],
-             estado=tj.get("estado") or p["estado"], kpis=None, n_alertas=0, n_altas=0, alertas=[], resumen_ia=[], serie=[],
-             obs_abiertas=tj.get("obs_abiertas", 0), aportes_pendientes=tj["aportes_pendientes"])
-    x["ficha"] = dict(institucion=p["institucion"], contratista=p.get("contratista"), contratacion=p.get("contratacion"), monto=_monto(p.get("monto_crc")),
-                      cronograma=p.get("cronograma"), camara=p.get("camara"),
-                      plazo=" al ".join(date.fromisoformat(f).strftime("%d/%m/%Y") for f in (p.get("fecha_inicio"), p.get("fecha_fin")) if f) or None,
-                      coordenadas=f"{p['lat']:.5f}, {p['lng']:.5f}" if p.get("lat") is not None else None)
-    if p["datos"]:  # solo obras con registro diario de la IA
-        r = metrics.resumen_obra(pid); k = r["kpis"]; al = r["alertas"]
-        x.update(kpis=k, alertas=al, n_alertas=len(al), n_altas=sum(a["gravedad"] == "ALTA" for a in al),
-                 resumen_ia=metrics.resumen_ia(r["d"], k, al), serie=metrics.serie(r["d"]),
-                 datos_al=date.fromisoformat(k["ultima_actualizacion"]).strftime("%d/%m/%Y"), texto_estado=r["texto"])
+             estado=tj.get("estado") or p["estado"], kpis=None, alertas=al, n_alertas=len(al), n_altas=sum(a["gravedad"] == "ALTA" for a in al),
+             resumen_ia=[], serie=[], obs_abiertas=tj["obs_abiertas"],
+             avisos=tj["avisos"], atencion=tj["atencion"], datos_dias=tj["datos_dias"], datos_vigentes=tj["datos_vigentes"],
+             texto_atencion=tablero.texto_atencion(tj))
+    x["ficha"] = _ficha(p)
+    if calc["r"]:  # solo obras con registro diario de la IA
+        r = calc["r"]; k = r["kpis"]
+        x.update(kpis=k, resumen_ia=metrics.resumen_ia(r["d"], k, al), serie=metrics.serie(r["d"]),
+                 datos_al=date.fromisoformat(k["ultima_actualizacion"]).strftime("%d/%m/%Y"), texto_estado=r["texto"],
+                 actividad=metrics.actividad(r["d"]))   # indicadores del PDF cuando el avance no se mide (VIS-01)
     x["camara"] = _camara(salud, desde, hasta)
     # clima del período (registro consolidado)
     reg = [c for c in clima.registro(pid, 1000) if _en(c["fecha"], desde, hasta)]
@@ -216,47 +233,62 @@ def datos_proyecto(p, desde, hasta):
     obs = store.listar(pid).fillna("")
     x["observaciones"] = [dict(fecha=date.fromisoformat(o.fecha[:10]).strftime("%d/%m/%Y") if o.fecha else "-", estado=o.estado, texto=o.texto, autor=o.autor)
                           for o in obs.itertuples() if _en(o.creada, desde, hasta) or _en(o.fecha, desde, hasta) or o.estado != "Resuelta"][:15]
-    ap = store.aportes(pid).fillna("")
-    x["aportes"] = [dict(fecha=a.creada[:10], tipo=a.tipo, texto=a.texto or "(foto sin texto)", estado="Publicado" if a.estado == "Revisado" else a.estado)
-                    for a in ap.itertuples() if _en(a.creada, desde, hasta)][:15]
     im = imagenes.listar(pid, 1)
     x["imagen"] = None
     if im:
         ruta = proyectos.carpeta(pid) / "camara" / im[0]["archivo"]
         if ruta.is_file():
-            det = "" if im[0].get("personas") is None else f" - {im[0]['personas']} persona(s), {'con' if im[0]['maquinaria'] else 'sin'} maquinaria"
+            det = "" if im[0].get("personas") is None else f" - {im[0]['personas']} persona(s), {'con' if im[0]['maquinaria'] else 'sin'} maquinaria o vehículos en la obra"
             x["imagen"] = dict(ruta=str(ruta), pie=f"Cámara {p.get('camara') or ''} - {im[0]['fecha']} {im[0]['hora']}{det}")
     return x
 
 def preparar(u, frecuencia, hoy=None, solo=None):
     """Reúne todo lo que va en el PDF. `solo`: lista de ids para limitar los proyectos (reporte de un proyecto)."""
     hoy = hoy or hoy_cr(); desde, hasta = periodo(frecuencia, hoy)
-    ps = [p for p in proyectos_de(u) if not solo or p["id"] in solo]
+    # Las obras de DEMOSTRACIÓN (fotos sintéticas, proyectos.es_ejemplo) no van en un reporte de fiscalización
+    ps = [p for p in proyectos_de(u) if (not solo or p["id"] in solo) and not proyectos.es_ejemplo(p["id"])]
     datos = [datos_proyecto(p, desde, hasta) for p in ps]
-    # Orden de urgencia: más alertas altas (de la obra y de la cámara), luego más alertas, luego mayor atraso
-    datos.sort(key=lambda d: (-(d["n_altas"] + d["camara"]["n_altas"]), -(d["n_alertas"] + d["camara"]["n_alertas"]),
+    # Orden de urgencia: alertas altas (de cualquier familia), alertas vencidas, total de alertas, mayor atraso
+    datos.sort(key=lambda d: (-d["avisos"]["altas"], -d["avisos"]["vencidas"], -d["avisos"]["total"],
                               (d["kpis"]["brecha"] or 0) if d["kpis"] else 0))  # brecha None: avance sin medir
-    atencion = []
-    for d in datos:
-        if d["n_altas"]:
-            b = d["kpis"]["brecha"] if d["kpis"] else None
-            atencion.append(f"{d['nombre']}: {d['n_altas']} alerta(s) de gravedad alta" + (f"; brecha de {b} pts." if b is not None else "."))
-        c = d["camara"]
-        if c["n_altas"]:   # S-06: la cámara dejó de enviar (o nunca envió)
-            atencion.append(f"{d['nombre']}: la cámara no envía fotos desde hace {c['dias_sin_fotos']} día(s) (última: {c['ultima_foto']})."
-                            if c["ultima_foto"] else f"{d['nombre']}: no se ha recibido ninguna foto de la cámara.")
-        elif c["n_alertas"]:
-            atencion.append(f"{d['nombre']}: {c['n_alertas']} alerta(s) de la cámara ({', '.join(c['codigos'])}).")
-        vencidas = sum(a.get("vencida", False) for a in d["alertas"] + c["alertas"])   # ciclo de vida (src/ciclo_alertas.py)
-        if vencidas: atencion.append(f"{d['nombre']}: {vencidas} alerta(s) sin atender hace más de {UMBRALES['plazo_atencion_dias']} días.")
-        if d["obs_abiertas"]: atencion.append(f"{d['nombre']}: {d['obs_abiertas']} observación(es) sin resolver.")
-        if d["aportes_pendientes"]: atencion.append(f"{d['nombre']}: {d['aportes_pendientes']} aporte(s) ciudadano(s) por revisar.")
-    tot = dict(proyectos=len(datos), atrasados=sum(1 for d in datos if d["kpis"] and d["kpis"]["brecha"] is not None and d["kpis"]["brecha"] <= -10),
-               alertas_altas=sum(d["n_altas"] for d in datos), obs_abiertas=sum(d["obs_abiertas"] for d in datos),
-               aportes_pendientes=sum(d["aportes_pendientes"] for d in datos),
+    medidas = [d for d in datos if d["kpis"] and d["kpis"]["brecha"] is not None]
+    tot = dict(proyectos=len(datos),
+               # None = ninguna obra mide avance: "0 atrasados" sería una afirmación que los datos no sostienen
+               atrasados=sum(1 for d in medidas if d["kpis"]["brecha"] <= -10) if medidas else None, con_avance=len(medidas),
+               sin_datos_recientes=sum(1 for d in datos if not d["datos_vigentes"]),
+               alertas=sum(d["avisos"]["total"] for d in datos), alertas_altas=sum(d["avisos"]["altas"] for d in datos),
+               alertas_vencidas=sum(d["avisos"]["vencidas"] for d in datos), obs_abiertas=sum(d["obs_abiertas"] for d in datos),
                camaras_con_alertas=sum(1 for d in datos if d["camara"]["n_alertas"]))
     return dict(titulo=TITULOS[frecuencia], frecuencia=frecuencia, desde=desde, hasta=hasta, periodo_txt=periodo_txt(desde, hasta), plantilla=ajustes(),
-                emitido_txt=hoy.strftime("%d/%m/%Y"), usuario=u, proyectos=datos, atencion=atencion, totales=tot)
+                emitido_txt=hoy.strftime("%d/%m/%Y"), usuario=u, proyectos=datos, totales=tot,
+                atencion=[d["texto_atencion"] for d in datos if d["texto_atencion"]],   # una línea por obra
+                titular=titular(datos, desde, hasta), asunto=asunto(tot), vigencia_dias=UMBRALES["datos_vigentes_dias"])
+
+def titular(datos, desde, hasta):
+    """Lo que PASÓ en el período, en 1 a 3 frases (va primero en el PDF y el correo). Si no llegaron datos, eso es la
+    noticia: los indicadores del reporte describen el último dato disponible, no la semana."""
+    n = len(datos)
+    if not n: return ["No tiene obras activas asignadas."]
+    con_fotos = [d for d in datos if d["camara"]["fotos_periodo"]]
+    out = [f"En el período no llegaron fotos de ninguna de sus {n} obras: los indicadores de este reporte son del último dato disponible de cada una."
+           if not con_fotos else f"Llegaron fotos de {len(con_fotos)} de sus {n} obras ({sum(d['camara']['fotos_periodo'] for d in con_fotos)} fotos)."]
+    todas = [a for d in datos for a in d["alertas"] + d["camara"]["alertas"]]
+    nuevas = [a for a in todas if _en(a.get("primera_deteccion"), desde, hasta)]
+    venc = sum(bool(a.get("vencida")) for a in todas)
+    if nuevas: out.append(f"{len(nuevas)} alerta(s) nueva(s) en el período ({sum(a['gravedad'] == 'ALTA' for a in nuevas)} de gravedad alta).")
+    elif todas: out.append("No hubo alertas nuevas en el período.")
+    if venc: out.append(f"{venc} alerta(s) llevan más de {UMBRALES['plazo_atencion_dias']} días sin atender.")
+    if not sum(len(d["observaciones"]) for d in datos): out.append("No hubo observaciones nuevas.")
+    return out
+
+def asunto(T):
+    """Lo más urgente, para el asunto del correo: el auditor sabe sin abrirlo si debe actuar hoy."""
+    if T["proyectos"] and T["sin_datos_recientes"] == T["proyectos"]: return "Sin datos recientes de ninguna obra"
+    partes = []
+    if T["alertas_altas"]: partes.append(f"{T['alertas_altas']} alerta(s) alta(s)")
+    if T["alertas_vencidas"]: partes.append(f"{T['alertas_vencidas']} vencida(s)")
+    if T["sin_datos_recientes"]: partes.append(f"{T['sin_datos_recientes']} obra(s) sin datos recientes")
+    return " · ".join(partes) or "Sin pendientes"
 
 def generar_pdf(u, frecuencia, hoy=None, solo=None):
     """(bytes del PDF, datos usados). No envía ni registra nada (lo usan la vista previa y la descarga)."""
@@ -297,21 +329,35 @@ def explicar_error(e):
 def _enlace_panel(u):
     return f"{APP_URL}/admin" if u["rol"] == "admin" else f"{APP_URL}/auditor"
 
+def _enlace_obra(d, seccion=None):
+    return f"{APP_URL}/proyecto?p={d['id']}" + (f"#{seccion}" if seccion else "")
+
+def _celdas(T):
+    """Indicadores del correo (mismos que la portada del PDF)."""
+    return [("Proyectos", T["proyectos"]), ("Sin datos recientes", T["sin_datos_recientes"]), ("Alertas altas", T["alertas_altas"]),
+            ("Alertas vencidas", T["alertas_vencidas"]), ("Cámaras con alertas", T["camaras_con_alertas"]),
+            ("Obs. abiertas", T["obs_abiertas"])]
+
 def _html(u, r):
-    """Versión HTML del correo (estilos en línea, que es lo que respetan los clientes de correo)."""
+    """Versión HTML del correo (estilos en línea, que es lo que respetan los clientes de correo). Indicadores en dos
+    filas (en un teléfono, siete columnas no caben) y cada obra con su enlace directo a la sección que requiere atención."""
     T, col, e = r["totales"], r["plantilla"]["color"], html.escape
-    celdas = [("Proyectos", T["proyectos"]), ("Atrasados", T["atrasados"]), ("Alertas altas", T["alertas_altas"]),
-              ("Cámaras con alertas", T["camaras_con_alertas"]), ("Obs. abiertas", T["obs_abiertas"]),
-              ("Aportes por revisar", T["aportes_pendientes"])]
-    atencion = "".join(f"<li style='margin:4px 0'>{e(a)}</li>" for a in r["atencion"]) or "<li>Sin asuntos pendientes en el período.</li>"
+    celdas = _celdas(T)
+    filas = [celdas[:4], celdas[4:]]
+    tabla = "".join("<tr>" + "".join(f"<td style='border:1px solid #dde3ea;padding:8px;width:25%'><b style='font-size:18px'>{v}</b><br>"
+                                      f"<span style='font-size:12px;color:#5b6675'>{e(t)}</span></td>" for t, v in f) + "</tr>" for f in filas)
+    atencion = "".join(f"<li style='margin:6px 0'><b>{e(d['nombre'])}</b>: {e('; '.join(m['texto'] for m in d['atencion']))}. "
+                       f"<a href='{e(_enlace_obra(d, d['atencion'][0]['seccion']))}' style='color:{col}'>Abrir</a></li>"
+                       for d in r["proyectos"] if d["atencion"]) or "<li>Sin asuntos pendientes.</li>"
+    titular = "".join(f"<p style='margin:6px 0'>{e(x)}</p>" for x in r["titular"])
     return f"""<div style="font-family:Segoe UI,Arial,sans-serif;max-width:620px;color:#1c2430">
 <div style="background:{col};color:#fff;padding:14px 18px;border-radius:8px 8px 0 0"><b style="font-size:17px">{e(r['titulo'])}</b><br>
 <span style="font-size:13px">{e(r['periodo_txt'])} · {e(r['plantilla']['institucion'])}</span></div>
 <div style="border:1px solid #dde3ea;border-top:0;padding:16px 18px;border-radius:0 0 8px 8px">
-<p>Hola, {e(u['nombre'] or u['correo'])}:</p><p>Adjunto encontrará el reporte en PDF con el detalle de cada proyecto.</p>
-<table style="border-collapse:collapse;width:100%;text-align:center;margin:8px 0 14px"><tr>
-{''.join(f"<td style='border:1px solid #dde3ea;padding:8px'><b style='font-size:18px'>{v}</b><br><span style='font-size:12px;color:#5b6675'>{e(t)}</span></td>" for t, v in celdas)}
-</tr></table><b>Requiere atención</b><ul style="padding-left:18px">{atencion}</ul>
+<p>Hola, {e(u['nombre'] or u['correo'])}:</p>{titular}
+<table style="border-collapse:collapse;width:100%;text-align:center;margin:12px 0 14px">{tabla}</table>
+<b>Requiere atención</b><ul style="padding-left:18px">{atencion}</ul>
+<p style="font-size:13px">El detalle de cada obra va en el PDF adjunto.</p>
 <p style="margin:16px 0"><a href="{e(_enlace_panel(u))}" style="background:{col};color:#fff;padding:9px 16px;border-radius:6px;text-decoration:none">Abrir el panel</a></p>
 <p style="font-size:12px;color:#5b6675">Mensaje automático de dIAra. Una alerta indica necesidad de revisión, no prueba de incumplimiento.
 Para cambiar la frecuencia de este reporte, contacte a Administración.</p></div></div>"""
@@ -319,14 +365,12 @@ Para cambiar la frecuencia de este reporte, contacte a Administración.</p></div
 def _correo(u, pdf, r, nombre_pdf):
     """Mensaje con versión de texto y HTML, y el PDF adjunto."""
     m = EmailMessage()
-    m["Subject"] = f"dIAra | {r['titulo']} - {r['periodo_txt']}"
+    m["Subject"] = f"dIAra | {r['asunto']} | {r['titulo']} - {r['periodo_txt']}"   # lo urgente primero
     m["From"] = SMTP_FROM; m["To"] = u["correo"]; m["Message-ID"] = make_msgid(domain="diara.cgr.go.cr")
     T = r["totales"]
-    lineas = [f"Hola, {u['nombre'] or u['correo']}:", "", f"Adjunto el {r['titulo'].lower()} ({r['periodo_txt']}).", "",
-              f"Proyectos: {T['proyectos']} | Atrasados: {T['atrasados']} | Alertas de gravedad alta: {T['alertas_altas']} | "
-              f"Cámaras con alertas: {T['camaras_con_alertas']} | Observaciones abiertas: {T['obs_abiertas']} | "
-              f"Aportes por revisar: {T['aportes_pendientes']}", ""]
-    lineas += [f"- {a}" for a in r["atencion"]] or ["Sin asuntos pendientes en el período."]
+    lineas = [f"Hola, {u['nombre'] or u['correo']}:", "", *r["titular"], "", " | ".join(f"{t}: {v}" for t, v in _celdas(T)), "", "Requiere atención:"]
+    lineas += [f"- {d['texto_atencion']} {_enlace_obra(d, d['atencion'][0]['seccion'])}" for d in r["proyectos"] if d["atencion"]] or ["- Sin asuntos pendientes."]
+    lineas += ["", f"Adjunto el {r['titulo'].lower()} ({r['periodo_txt']}) con el detalle de cada obra."]
     lineas += ["", f"Panel: {_enlace_panel(u)}", "", "Mensaje automático de dIAra (CGR). Para cambiar la frecuencia de este reporte, contacte a Administración."]
     m.set_content("\n".join(lineas))
     m.add_alternative(_html(u, r), subtype="html")  # los clientes que muestran HTML usan esta versión; el resto, el texto

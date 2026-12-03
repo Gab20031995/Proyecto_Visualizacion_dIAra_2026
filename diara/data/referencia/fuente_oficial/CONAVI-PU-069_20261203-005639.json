@@ -1,0 +1,67 @@
+{
+ "codigo": "CONAVI-PU-069",
+ "consultado": "2026-12-03T00:56:39",
+ "fuente": "https://services9.arcgis.com/nPkoyeK3ENVhK9Rd/arcgis/rest/services/Seguimiento_de_Proyectos_V3_WFL1_vista/FeatureServer/",
+ "obra": [
+  {
+   "OBJECTID": 55,
+   "Beneficiarios": 28817,
+   "Monto_Dolares": 2200380,
+   "Proyecto": "Puente sobre Río María Aguilar, cantón de Curridabat",
+   "Institucion": "CONAVI",
+   "Descripción": "Puente sobre Río María Aguilar, cantón de Curridabat",
+   "Coordenada_X_wgs84": -84.03188,
+   "Coordenada_Y_wgs84": 9.915911,
+   "Coordenada_X_crtm05": 496504.1516160846,
+   "Coordenada_Y_crtm05": 1096444.4723558754,
+   "Fecha_FinalEstimada": 1822111200000,
+   "Proyecto_CicloVida": "En ejecución",
+   "Ejecucion": 0,
+   "Codigo_PROERI": "CONAVI-PU-069",
+   "Provincia": "San José",
+   "Canton": "Curridabat",
+   "Distrito": "Curridabat",
+   "AvanceCicloVida": 38.8,
+   "Tipologia": "Puentes",
+   "Subestado": "En ejecución de Diseño",
+   "GlobalID": "e40cf100-91c4-43c7-a17e-9e959dfbcc1f",
+   "BanderaAzul": 0,
+   "EntregaBandera": null
+  }
+ ],
+ "vinculos": [
+  {
+   "Codigo_PROERI_FK": "CONAVI-PU-069",
+   "NumeroLicitacion_FK": "2024LPI-0018-PROERI-CONAVI",
+   "RID": 3848,
+   "MontoAdjudicado": 2200380,
+   "EmpresaAdjudicada": "Consorcio constituido por BEL Ingeniería S.A - Ingeniería Estrella S.A. - Miguel Cruz y Asociados Limitada",
+   "FechaAdjudicacion": 1742796000000,
+   "GlobalID": "37e0a6f7-ff00-40bb-af40-d0f786ee66ee",
+   "Helper": "CONAVI-PU-0692024LPI-0018-PROERI-CONAVI"
+  }
+ ],
+ "licitaciones": [
+  {
+   "OBJECTID": 2886,
+   "NúmeroLicitacion": "2024LPI-0018-PROERI-CONAVI",
+   "NombreProceso": "Contratación de estudios, diseño y construcción de obras en puentes PU - Lote 1-3",
+   "FechaPublicacion": 1731736800000,
+   "Tipo": "Licitación Pública Internacional - Diseño y Construcción",
+   "MontoAdjudicado": 5879842.8,
+   "EstadoProceso": "En Ejecución",
+   "FechaRecepcionOfertas": 1754028000000,
+   "FechaAperturaOfertas": null,
+   "FechaInicioContrato": 1744092000000,
+   "FechaFinalContrato": "9/2/2026",
+   "FechaEvaluacionOfertas": 1736316000000,
+   "EmpresaAdjudicada": "Consorcio BEL Ingeniería- Ingeniería Estrella",
+   "NumeroContrato": "72",
+   "FechaOrdenInicio": null,
+   "FechaRecepcion": null,
+   "Observaciones": null,
+   "FechaAdjudicada": 1742536800000
+  }
+ ],
+ "avances": []
+}

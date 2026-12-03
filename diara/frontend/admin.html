@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
-  Administración (ruta /admin, solo rol admin). Una página con scroll y menú por secciones:
-    Resumen      indicadores de todas las obras y "requiere atención"
+  Administración (ruta /admin, solo rol admin). Una página en PESTAÑAS: se ve una sección a la vez y abre en Resumen.
+  La pestaña activa va en el hash de la URL (#resumen, #proyectos…): recargar o "Atrás" la respetan (abrirPestana en el script).
+    Resumen      indicadores de todas las obras, "requiere atención" y una tarjeta por sección con su estado y acceso directo
     Seguimiento  tabla comparativa de las obras (brecha y su tendencia, alertas, plazo, clima, pendientes), gráfico
                  de brecha, alertas por tipo, últimos cambios de estado y exportación CSV
     Proyectos    tarjetas con filtro por estado y búsqueda; crear/editar (ubicación con mapa, token de cámara, prueba
@@ -36,43 +37,69 @@
 .barra .t{height:8px;border-radius:99px;background:var(--bd);overflow:hidden}.barra .t i{display:block;height:100%}
 .barra b{color:var(--tx);text-align:right;font-variant-numeric:tabular-nums}
 .datos-p{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
-.datos-p div{background:var(--bg);border-radius:10px;padding:6px 4px}
+.datos-p div{background:var(--bg);border-radius:var(--radio);padding:6px 4px}
 .datos-p b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
-.datos-p .mal b{color:var(--al)}
+.datos-p .mal b{color:var(--al-t)}
 .proy .pie{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--bd);padding-top:10px;margin-top:auto}
-.sin-aud{color:var(--al);font-size:12px;font-weight:600}
+.sin-aud{color:var(--al-t);font-size:12px;font-weight:600}
 /* Formulario de proyecto */
 #mbody:has(#f-proy){max-width:880px}
-#f-proy fieldset{border:1px solid var(--bd);border-radius:12px;padding:4px 14px 14px;margin:12px 0 0}
+#f-proy fieldset{border:1px solid var(--bd);border-radius:var(--radio);padding:4px 14px 14px;margin:12px 0 0}
 #f-proy legend{font-weight:700;padding:0 6px}
 #f-proy .g2f{display:grid;gap:0 12px;grid-template-columns:1fr 1fr}
 #f-proy .g3f{display:grid;gap:0 12px;grid-template-columns:1fr 1fr 1fr}
 @media(max-width:640px){#f-proy .g2f,#f-proy .g3f{grid-template-columns:1fr}}
-#f-proy .req::after{content:" *";color:var(--al)}
-.mapa{width:100%;height:240px;border:1px solid var(--bd);border-radius:10px;margin-top:10px;background:var(--bg)}
-.coord-ok{color:var(--ok);font-size:13px}.coord-mal{color:var(--al);font-size:13px}
+#f-proy .req::after{content:" *";color:var(--al-t)}
+.mapa{width:100%;height:240px;border:1px solid var(--bd);border-radius:var(--radio);margin-top:10px;background:var(--bg)}
+.coord-ok{color:var(--ok-t);font-size:13px}.coord-mal{color:var(--al-t);font-size:13px}
 .token{font-family:ui-monospace,Consolas,monospace;font-size:13px}
-pre.ej{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;font-size:12px;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
+pre.ej{background:var(--bg);border:1px solid var(--bd);border-radius:var(--radio);padding:10px;font-size:12px;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
 .estado-u{display:inline-flex;gap:6px;align-items:center;cursor:pointer;margin:0;color:var(--tx);font-size:13px}
 .estado-u input{width:auto}
 /* Estado de la obra: las no activas (Finalizado/Cancelado) se atenúan; Suspendido se marca en naranja */
 .proy.inactiva{opacity:.72}.proy.suspendida{border-color:#e0a10080}
 .acciones{display:flex;gap:6px;flex-wrap:wrap}
-.acciones button.peligro{color:var(--al)}
+.acciones button.peligro{color:var(--al-t)}
 .filtros{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .filtros input{max-width:280px}
 .filtros .chip-f{border:1px solid var(--bd);background:var(--card,#fff);border-radius:99px;padding:4px 12px;font-size:13px;cursor:pointer}
 .filtros .chip-f.on{background:var(--pr);border-color:var(--pr);color:#fff}
 /* Aviso cuando la API no responde (p. ej. página abierta sin el servidor o servidor con código viejo) */
 .aviso-error{border-color:#d6454580;background:#d645450d}
-.aviso-error h3{color:var(--al);margin:0 0 6px}
+.sug span{flex:1;font-size:13px;min-width:12em}
+/* Zona de la obra: foto con el polígono y las cajas de la IA encima */
+.zona-lienzo{position:relative;line-height:0;user-select:none}.zona-lienzo img{width:100%;border-radius:var(--radio)}
+.zona-lienzo svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.z-ok{fill:none;stroke:#22c55e;stroke-width:3}.z-fuera{fill:none;stroke:#9ca3af;stroke-width:2;stroke-dasharray:6 4}
+.z-pol{fill:#0b5cab33;stroke:#0b5cab;stroke-width:3}.z-pto{fill:#fff;stroke:#0b5cab;stroke-width:2}   /* texto de las sugerencias del formulario de la obra */
+/* VIS-05: barra pequeña en celda (escala 0-100 %) con marca opcional (lo planificado o el umbral) */
+.mb{display:inline-flex;position:relative;width:70px;height:8px;border-radius:99px;background:var(--bd);overflow:visible;vertical-align:middle;margin-right:6px}
+.mb i{display:block;height:100%}.mb i:first-child{border-radius:99px 0 0 99px}
+.mb b{position:absolute;top:-3px;width:2px;height:14px;background:var(--tx);margin-left:-1px}
+.mbv{font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
+.vig{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) minmax(0,1fr);gap:8px 14px;align-items:center;font-size:13.5px}
+.vig>.mu{font-size:12px}
+.vbar{display:flex;align-items:center;gap:6px}.vbar .mb{flex:1;margin:0}
+.como-leer{margin-top:8px;font-size:13.5px}.como-leer summary{cursor:pointer;color:var(--pr);font-weight:600}.como-leer p{margin:6px 0 0;color:var(--mu)}
+.aviso-error h3{color:var(--al-t);margin:0 0 6px}
 /* Seguimiento */
-.seg .pos{color:var(--ok)}.seg .neg{color:var(--al)}
+.seg .pos{color:var(--ok-t)}.seg .neg{color:var(--al-t)}
 .seg td.num{font-variant-numeric:tabular-nums}
 .hist-item{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--bd);font-size:13px}
 .hist-item:last-child{border-bottom:0}
 svg.brechas text{font-size:11px;fill:var(--mu)}svg.brechas .eje{stroke:var(--bd)}
-.cam{font-size:12.5px;color:var(--mu)}.cam.mal{color:var(--al)}  /* línea de salud de la cámara en las tarjetas */
+.cam{font-size:12.5px;color:var(--mu)}.cam.mal{color:var(--al-t)}  /* línea de salud de la cámara en las tarjetas */
+/* Pestañas: se ve una sección a la vez, así que se quita el separador entre secciones apiladas de panel.css */
+main .bloque + .bloque{margin-top:0;border-top:0}
+/* Resumen: una tarjeta por sección con su estado y un botón para abrirla (borde verde = al día, rojo = requiere acción) */
+.secs{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.sec-c{display:flex;flex-direction:column;gap:6px;border-top:4px solid var(--bd)}
+.sec-c.bien{border-top-color:var(--ok)}.sec-c.mal{border-top-color:var(--al)}
+.sec-c h3{margin:0;font-size:15px}.sec-c .val{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.sec-c .val small{font-size:13px;font-weight:400;color:var(--mu)}
+.sec-c .det{font-size:13px;margin:0}.sec-c button{margin-top:auto;align-self:flex-start}
+/* Ventana «Fuente oficial»: tres columnas fijas; los nombres largos (consorcios) hacen salto de línea */
+.fo-tabla{table-layout:fixed;width:100%}.fo-tabla th:first-child{width:30%}.fo-tabla td,.fo-tabla th{white-space:normal;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -83,7 +110,8 @@ svg.brechas text{font-size:11px;fill:var(--mu)}svg.brechas .eje{stroke:var(--bd)
   <span class="usuario" id="usuario"></span>
   <button class="sm" id="salir">Salir</button>
 </header>
-<div class="subnav" role="navigation" aria-label="Secciones"><div class="in">
+<!-- Pestañas: cada enlace muestra solo su sección (ver abrirPestana en el script) -->
+<div class="subnav" role="navigation" aria-label="Secciones"><div class="in" role="tablist">
   <a href="#resumen">Resumen</a><a href="#seguimiento">Seguimiento</a><a href="#proyectos">Proyectos</a><a href="#auditores">Auditores</a><a href="#contratistas">Contratistas</a><a href="#reportes">Reportes</a><a href="#clima">Clima</a>
 </div></div>
 
@@ -93,43 +121,50 @@ svg.brechas text{font-size:11px;fill:var(--mu)}svg.brechas .eje{stroke:var(--bd)
     <div class="tit"><div><h2>Resumen general</h2><p class="mu">Estado de todas las obras monitoreadas y del equipo de auditoría.</p></div></div>
     <div class="kpis" id="kpis"></div>
     <div class="card sec" id="atencion"></div>
+    <h3 class="sec">Secciones</h3>
+    <div class="secs" id="secs"></div>
   </section>
 
-  <section class="bloque seg" id="seguimiento">
+  <section class="bloque seg hide" id="seguimiento">
     <div class="tit"><div><h2>Seguimiento y análisis de las obras</h2><p class="mu">Compare las obras entre sí: avance, tendencia de la brecha, alertas, plazo, clima y pendientes.</p></div>
-      <a class="btn" href="/api/admin/seguimiento.csv">⬇ Exportar CSV</a></div>
+      <a class="btn" href="/api/admin/seguimiento.csv">Exportar CSV</a></div>
     <div class="kpis" id="seg-kpis"></div>
     <div class="tabla sec"><table id="seg-tabla"></table></div>
-    <p class="mu" style="margin:6px 0 0">Brecha = avance observado − previsto (pts). Tendencia 7 d = cambio de la brecha frente a 7 registros atrás: ▲ recupera, ▼ se atrasa más.</p>
+    <details class="como-leer"><summary>Cómo leer esta tabla</summary>
+      <p>Las obras van ordenadas por riesgo: primero las que tienen alertas altas, luego las vencidas y las que no envían datos.
+      Cada barra va de 0 a 100 %. En <b>Avance</b>, la barra gris es lo previsto y la azul lo observado por la IA (brecha = observado − previsto;
+      ▲ recupera, ▼ se atrasa más en los últimos 7 registros). En <b>Gasto</b>, la barra es el presupuesto ejecutado y la marca negra lo que el
+      cronograma de la empresa preveía <i>a la fecha del último costo</i>: si la barra pasa la marca, se pagó más de lo planificado.
+      En <b>Último dato</b>, la barra crece con los días sin fotos y se pone roja pasado el umbral de 3 días.</p></details>
     <div class="grid g2 sec">
-      <div class="card"><h3>Brecha por obra</h3><div id="seg-grafico"></div></div>
+      <div class="card"><h3 id="seg-graf-tit">Brecha por obra</h3><p class="mu" id="seg-graf-que" style="margin:-4px 0 10px;font-size:12.5px"></p><div id="seg-grafico"></div></div>
       <div class="card"><h3>Alertas activas por tipo</h3><div id="seg-alertas"></div></div>
     </div>
     <div class="card sec"><h3>Últimos cambios de estado</h3><div id="seg-historial"></div></div>
   </section>
 
-  <section class="bloque" id="proyectos">
+  <section class="bloque hide" id="proyectos">
     <div class="tit"><div><h2>Proyectos</h2><p class="mu">Cree y edite obras, cambie su estado (suspender, cerrar, cancelar…), asigne auditores y configure su cámara. “Ver proyecto” abre la vista completa del auditor.</p></div>
-      <button class="pri" id="nuevo-p">+ Nuevo proyecto</button></div>
+      <div class="fila"><button id="carga-k">Datos de contratación</button><button class="pri" id="nuevo-p">+ Nuevo proyecto</button></div></div>
     <div class="filtros"><input id="p-buscar" type="search" placeholder="Buscar por nombre, institución, ubicación o ID" aria-label="Buscar proyectos"><span id="p-estados" class="chips"></span></div>
     <div class="proyectos" id="lista-p"></div>
   </section>
 
-  <section class="bloque" id="auditores">
+  <section class="bloque hide" id="auditores">
     <div class="tit"><div><h2>Auditores</h2><p class="mu">Cree y edite cuentas, defina la frecuencia del reporte por correo, active o desactive el acceso y asigne proyectos.</p></div>
       <button class="pri" id="nuevo">+ Nuevo auditor</button></div>
     <div class="tabla"><table id="tabla-u"></table></div>
   </section>
 
-  <section class="bloque" id="contratistas">
+  <section class="bloque hide" id="contratistas">
     <div class="tit"><div><h2>Empresas ejecutoras (contratistas)</h2><p class="mu">Cuentas del ingeniero de cada obra para cargar el cronograma, la bitácora y los costos. Esa información se cruza con lo que observa la IA; la empresa nunca ve el análisis ni las alertas.</p></div>
       <button class="pri" id="nuevo-c">+ Nuevo contratista</button></div>
     <div class="tabla"><table id="tabla-c"></table></div>
   </section>
 
-  <section class="bloque" id="reportes">
+  <section class="bloque hide" id="reportes">
     <div class="tit"><div><h2>Reportes por correo</h2><p class="mu">Cada persona recibe un PDF con el resumen de todos sus proyectos asignados, con la frecuencia que se defina aquí.</p></div>
-      <div class="fila"><button id="rep-prueba">✉ Correo de prueba</button><button class="pri" id="rep-ejecutar">▶ Enviar pendientes ahora</button></div></div>
+      <div class="fila"><button id="rep-prueba">Correo de prueba</button><button class="pri" id="rep-ejecutar">▶ Enviar pendientes ahora</button></div></div>
     <div class="card" id="rep-config"></div>
     <form class="card sec" id="f-ajustes" novalidate>
       <h3>Calendario de envío y plantilla del reporte</h3>
@@ -156,7 +191,7 @@ svg.brechas text{font-size:11px;fill:var(--mu)}svg.brechas .eje{stroke:var(--bd)
       </div>
       <p class="err" id="aj-err"></p>
       <p class="fila" style="margin:8px 0 0"><button class="pri" type="submit">Guardar configuración</button>
-        <a class="btn" id="aj-ejemplo" target="_blank" rel="noopener" href="/api/admin/reportes/ejemplo.pdf?frecuencia=semanal">👁 Ver PDF de ejemplo</a></p>
+        <a class="btn" id="aj-ejemplo" target="_blank" rel="noopener" href="/api/admin/reportes/ejemplo.pdf?frecuencia=semanal">Ver PDF de ejemplo</a></p>
     </form>
     <div class="tabla sec"><table id="rep-personas"></table></div>
     <div id="rep-res" class="mu" style="margin-top:8px"></div>
@@ -164,7 +199,7 @@ svg.brechas text{font-size:11px;fill:var(--mu)}svg.brechas .eje{stroke:var(--bd)
     <div class="tabla"><table id="rep-historial"></table></div>
   </section>
 
-  <section class="bloque" id="clima" style="padding-bottom:40px">
+  <section class="bloque hide" id="clima" style="padding-bottom:40px">
     <div class="tit"><div><h2>Clima: fuentes de datos</h2><p class="mu">Modelos meteorológicos automáticos, consolidados por día con la mediana de las fuentes.</p></div></div>
     <div class="grid">
       <div class="card"><h3>Modelos meteorológicos</h3><div id="g-estado"></div>
@@ -210,37 +245,107 @@ function badgeObra(e) { return '<span class="badge ' + (CLASE_ESTADO_OBRA[e] || 
 
 /* ---------- RESUMEN ---------- */
 function pintarResumen() {
-  var todos = S.proyectos, P = todos.filter(activa), con = P.filter(function (p) { return p.datos }), aud = auditores();
-  var altas = con.reduce(function (s, p) { return s + p.alertas_altas }, 0), pend = P.reduce(function (s, p) { return s + p.aportes_pendientes }, 0);
+  /* Conteos de tablero.py (los mismos del Home del auditor y del reporte): `avisos` suma obra, empresa, contratación y
+     cámara una sola vez. Las obras de ejemplo (datos sintéticos) no cuentan. */
+  var todos = S.proyectos, P = todos.filter(function (p) { return activa(p) && !p.ejemplo }), aud = auditores();
+  var sum = function (f) { return P.reduce(function (s, p) { return s + (f(p) || 0) }, 0) };
+  var viejas = P.filter(function (p) { return !p.datos_vigentes }).length, medidas = P.filter(function (p) { return p.brecha != null });
+  var altas = sum(function (p) { return p.avisos.altas }), venc = sum(function (p) { return p.avisos.vencidas });
+  var ok = function (v) { return v ? "mal" : viejas ? "" : "bien" };   /* verde solo si el cero es creíble (datos recientes) */
   var sinAud = P.filter(function (p) { return !p.auditores.some(function (a) { return a.activo }) });
-  $("#kpis").innerHTML = kpi("Proyectos activos", P.length + "", "", con.length + " con cámara y datos · " + (todos.length - P.length) + " finalizados o cancelados") +
-    kpi("Atrasados", con.filter(function (p) { return p.brecha <= -10 }).length, con.some(function (p) { return p.brecha <= -10 }) ? "mal" : "bien") +
-    kpi("Alertas de gravedad alta", altas, altas ? "mal" : "bien") + kpi("Aportes por revisar", pend, pend ? "" : "bien") +
+  var atras = medidas.filter(function (p) { return p.brecha <= -10 }).length;
+  $("#kpis").innerHTML = kpi("Proyectos activos", P.length + "", "", (todos.length - todos.filter(activa).length) + " finalizados o cancelados") +
+    kpi("Sin datos recientes", viejas, viejas ? "mal" : "bien", "Obras sin fotos nuevas en más de 3 días") +
+    (medidas.length ? kpi("Atrasados", atras, ok(atras), "De " + medidas.length + " obra(s) que miden avance") : "") +
+    kpi("Alertas de gravedad alta", altas, ok(altas), "Obra, empresa, contratación y cámara") + kpi("Alertas vencidas", venc, ok(venc)) +
     kpi("Auditores activos", aud.filter(function (u) { return u.activo }).length + " de " + aud.length) +
     kpi("Proyectos sin auditor", sinAud.length, sinAud.length ? "mal" : "bien");
-  var items = [];
-  con.filter(function (p) { return p.alertas_altas }).forEach(function (p) { items.push("🔴 <b>" + esc(p.nombre) + "</b>: " + p.alertas_altas + " alerta(s) de gravedad alta" + (p.brecha == null ? "." : ", brecha de " + p.brecha + " pts.")) });
-  sinAud.forEach(function (p) { items.push("👤 <b>" + esc(p.nombre) + "</b> no tiene auditor activo asignado.") });
+  /* Una línea por obra (mismos motivos que ve el auditor) + lo propio de Administración: asignaciones que faltan */
+  var adm = [];
+  sinAud.forEach(function (p) { adm.push('<div class="aviso"><span class="pto aviso" aria-hidden="true"></span><span><b>' + esc(p.nombre) + "</b> no tiene auditor activo asignado.</span></div>") });
   P.filter(function (p) { return p.estado_obra === "En ejecución" && !p.contratistas.some(function (c) { return c.activo }) })
-    .forEach(function (p) { items.push("🏗️ <b>" + esc(p.nombre) + "</b> no tiene cuenta de la empresa ejecutora: no se recibe su bitácora ni sus costos.") });
-  P.filter(function (p) { return p.alertas_vencidas }).forEach(function (p) { items.push("⏰ <b>" + esc(p.nombre) + "</b>: " + p.alertas_vencidas + " alerta(s) sin atender hace más del plazo de atención.") });
-  P.filter(function (p) { return (p.camara || {}).alertas_altas }).forEach(function (p) {
-    items.push("📷 <b>" + esc(p.nombre) + "</b>: " + (p.camara.ultima_foto ? "la cámara no envía fotos desde hace " + p.camara.dias_sin_fotos + " día(s)." : "no se ha recibido ninguna foto de la cámara.")) });
-  P.filter(function (p) { return p.aportes_pendientes }).forEach(function (p) { items.push("🏘️ <b>" + esc(p.nombre) + "</b>: " + p.aportes_pendientes + " aporte(s) ciudadano(s) por revisar.") });
-  $("#atencion").innerHTML = "<h3>Requiere atención</h3>" + (items.length ? items.map(function (t) { return '<p style="margin:6px 0">' + t + "</p>" }).join("") : '<p class="vacio-msg">✅ Todo en orden.</p>');
+    .forEach(function (p) { adm.push('<div class="aviso"><span class="pto aviso" aria-hidden="true"></span><span><b>' + esc(p.nombre) + "</b> no tiene cuenta de la empresa ejecutora: no se recibe su bitácora ni sus costos.</span></div>") });
+  var url = function (p, sec) { return "/proyecto?p=" + encodeURIComponent(p.id) + (sec ? "#" + sec : "") };
+  $("#atencion").innerHTML = "<h3>Requiere atención</h3>" + listaAtencion(P, url) + adm.join("");
+  pintarSecciones();
 }
 
-/* Línea "📷" de las tarjetas: salud de la cámara (src/salud_camara.py vía tablero.tarjeta). Sus alertas S-xx van aparte
-   de las de la obra: dicen que la evidencia se está perdiendo o cambió, no que la obra esté atrasada. */
+/* Resumen: una tarjeta por pestaña con lo más importante y un botón que la abre. Proyectos, auditores y contratistas
+   salen de S.proyectos/S.usuarios; Reportes y Clima de S.rep/S.clima, que llegan después (mientras, "Cargando…"). */
+function pintarSecciones() {
+  var P = S.proyectos.filter(function (p) { return activa(p) && !p.ejemplo }), aud = auditores();
+  var con = S.usuarios.filter(function (u) { return u.rol === "contratista" });
+  var n = function (u) { return (u.proyectos || []).length };
+  var medidas = P.filter(function (p) { return p.brecha != null }), atras = medidas.filter(function (p) { return p.brecha <= -10 }).length;
+  var prom = medidas.length ? Math.round(medidas.reduce(function (a, p) { return a + p.brecha }, 0) / medidas.length * 10) / 10 : null;
+  var sinAud = P.filter(function (p) { return !p.auditores.some(function (a) { return a.activo }) }).length;
+  var susp = S.proyectos.filter(function (p) { return p.estado_obra === "Suspendido" }).length;
+  var sinEmp = P.filter(function (p) { return p.estado_obra === "En ejecución" && !p.contratistas.some(function (c) { return c.activo }) }).length;
+  var audAct = aud.filter(function (u) { return u.activo }), audSinP = audAct.filter(function (u) { return !n(u) }).length;
+  var conAct = con.filter(function (u) { return u.activo });
+  var t = function (id, titulo, cls, val, det) {
+    return '<div class="card sec-c ' + cls + '"><h3>' + titulo + '</h3><div class="val">' + val + '</div><p class="det mu">' + det + "</p>" +
+      '<button class="sm" data-ir="' + id + '">Abrir ' + titulo.toLowerCase() + " →</button></div>";
+  };
+  var r = S.rep, c = S.clima, cargando = '<small>Cargando…</small>';
+  var repMal = r && (r.pendientes || (r.automatico.activo && !r.automatico.corriendo));
+  var cAct = c ? c.proveedores.filter(function (x) { return x.configurado }).length : 0, cSinUb = c ? c.proyectos.filter(function (p) { return !p.ubicada }).length : 0;
+  $("#secs").innerHTML =
+    t("seguimiento", "Seguimiento", atras ? "mal" : medidas.length ? "bien" : "",
+      prom == null ? "—" : prom + " <small>pts de brecha promedio</small>",
+      medidas.length + " obra(s) miden avance · " + atras + " atrasada(s) más de 10 pts") +
+    t("proyectos", "Proyectos", sinAud ? "mal" : "bien", P.length + " <small>activos</small>",
+      susp + " suspendido(s) · " + (sinAud ? '<b style="color:var(--al-t)">' + sinAud + " sin auditor</b>" : "todos con auditor")) +
+    t("auditores", "Auditores", audSinP ? "mal" : "bien", audAct.length + " <small>de " + aud.length + " activos</small>",
+      audSinP ? audSinP + " activo(s) sin proyectos asignados" : "Todos los activos tienen proyectos") +
+    t("contratistas", "Contratistas", sinEmp ? "mal" : "bien", conAct.length + " <small>cuentas activas</small>",
+      sinEmp ? sinEmp + " obra(s) en ejecución sin cuenta de la empresa" : "Todas las obras en ejecución tienen cuenta") +
+    t("reportes", "Reportes", !r ? "" : repMal ? "mal" : "bien",
+      !r ? cargando : r.smtp ? "Correo activo" : "Modo simulado",
+      !r ? "" : "Envío automático " + (r.automatico.activo ? (r.automatico.corriendo ? "activo" : "detenido") : "apagado") +
+        (r.pendientes ? " · " + r.pendientes + " pendiente(s)" : " · sin pendientes")) +
+    t("clima", "Clima", !c ? "" : !cAct || cSinUb ? "mal" : "bien",
+      !c ? cargando : cAct + " <small>de " + c.proveedores.length + " fuentes activas</small>",
+      !c ? "" : cSinUb ? cSinUb + " proyecto(s) sin coordenadas" : "Todos los proyectos tienen coordenadas");
+  $$("[data-ir]").forEach(function (x) { x.onclick = function () { abrirPestana(x.dataset.ir) } });
+}
+
+/* ---------- PESTAÑAS ---------- */
+/* Muestra solo la sección pedida y marca su pestaña. El id va al hash de la URL para que recargar o "Atrás" la respeten.
+   Un hash desconocido (o vacío) abre el Resumen. */
+var PESTANAS = ["resumen", "seguimiento", "proyectos", "auditores", "contratistas", "reportes", "clima"];
+function abrirPestana(id, desdeHistorial) {
+  if (PESTANAS.indexOf(id) < 0) id = "resumen";
+  PESTANAS.forEach(function (p) { $("#" + p).classList.toggle("hide", p !== id) });
+  $$(".subnav a").forEach(function (a) {
+    var on = a.getAttribute("href") === "#" + id;
+    a.classList.toggle("on", on); a.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  if (!desdeHistorial && location.hash !== "#" + id) history.pushState(null, "", "#" + id);
+  scrollTo(0, 0);
+}
+$$(".subnav a, header .logo").forEach(function (a) { a.onclick = function (e) { e.preventDefault(); abrirPestana(a.getAttribute("href").slice(1)) } });
+addEventListener("popstate", function () { abrirPestana(location.hash.slice(1), true) });
+abrirPestana(location.hash.slice(1), true);   /* de entrada: Resumen, salvo que la URL traiga otra pestaña */
+
+/* Línea de la cámara en las tarjetas: última foto y cobertura (sus alertas ya cuentan en "alertas") */
 function lineaCamara(p) {
   var c = p.camara || {};
-  if (!c.ultima_foto) return c.alertas ? '<div class="cam mal">📷 Sin fotos recibidas de la cámara</div>' : "";
-  var txt = "📷 Última foto " + fmtFecha(c.ultima_foto) + (c.dias_sin_fotos ? " (hace " + c.dias_sin_fotos + " d)" : "") +
-    (c.cobertura_7d != null ? " · cobertura 7 d " + c.cobertura_7d + "%" : "");
-  return '<div class="cam' + (c.alertas_altas ? " mal" : "") + '">' + txt + (c.alertas ? ' · <b>' + c.alertas + " alerta(s) de cámara</b>" : "") + "</div>";
+  if (!c.ultima_foto) return "";
+  return '<div class="cam">Última foto ' + fmtFecha(c.ultima_foto) + (c.dias_sin_fotos ? " (hace " + c.dias_sin_fotos + " d)" : "") +
+    (c.cobertura_7d != null ? " · cobertura 7 d " + c.cobertura_7d + "%" : "") + "</div>";
 }
 
 /* ---------- PROYECTOS ---------- */
+/* Tres cifras de la tarjeta: brecha si el avance se mide (si no, antigüedad del último dato), alertas de TODAS las
+   familias (obra, empresa, contratación, cámara; tablero.avisos) y observaciones abiertas */
+function datosP(p) {
+  var v = p.avisos;
+  return '<div class="datos-p">' + (p.brecha != null ? '<div class="' + (p.brecha <= -10 ? "mal" : "") + '"><b>' + p.brecha + '</b><span class="mu">pts brecha</span></div>'
+      : '<div class="' + (p.datos_vigentes ? "" : "mal") + '"><b>' + (p.datos_dias == null ? "—" : p.datos_dias + " d") + '</b><span class="mu">último dato</span></div>') +
+    '<div class="' + (v.altas ? "mal" : "") + '" title="' + v.obra + " obra · " + v.empresa + " empresa · " + v.contratacion + " contratación · " + v.camara + ' cámara"><b>' + v.total + '</b><span class="mu">alertas' + (v.altas ? " (" + v.altas + " altas)" : "") + "</span></div>" +
+    "<div><b>" + p.obs_abiertas + '</b><span class="mu">obs. abiertas</span></div></div>';
+}
 /* Barra horizontal: v = % de ancho; etiqueta = texto a la derecha (por defecto "v%") */
 function barra(t, v, color, etiqueta) { return '<div class="barra"><span>' + t + '</span><span class="t"><i style="width:' + Math.min(100, v || 0) + "%;background:" + color + '"></i></span><b>' + (etiqueta != null ? etiqueta : v == null ? "—" : v + "%") + "</b></div>" }  /* v null: avance sin medición */
 /* Filtro de la lista: texto libre + estado ("activos" por defecto, para no mezclar obras cerradas con las vigentes) */
@@ -265,35 +370,36 @@ function pintarProyectos() {
   var lista = visibles();
   if (!lista.length) { $("#lista-p").innerHTML = '<p class="vacio-msg">' + (S.proyectos.length ? "Ningún proyecto coincide con el filtro." : "Aún no hay proyectos. Cree el primero con “+ Nuevo proyecto”.") + "</p>"; return }
   $("#lista-p").innerHTML = lista.map(function (p) {
-    var emp = p.contratistas.map(function (c) { return '<span class="chip-u' + (c.activo ? "" : " off") + '" title="' + esc(c.nombre) + '">🏗️ ' + esc(c.empresa || c.nombre) + "</span>" }).join("") || '<span class="mu">Sin cuenta asignada</span>';
+    var emp = p.contratistas.map(function (c) { return '<span class="chip-u' + (c.activo ? "" : " off") + '" title="' + esc(c.nombre) + '">' + esc(c.empresa || c.nombre) + "</span>" }).join("") || '<span class="mu">Sin cuenta asignada</span>';
     var aud = p.auditores.map(function (a) { return '<span class="chip-u' + (a.activo ? "" : " off") + '">' + esc(a.nombre) + "</span>" }).join("") || '<span class="sin-aud">Sin auditor asignado</span>';
     var cuerpo = p.datos ?
-      '<div class="barras">' + barra("Previsto", p.previsto, "var(--pr)") + barra("Observado", p.observado, "var(--wa)") + "</div>" +
-      '<div class="datos-p"><div class="' + (p.brecha != null && p.brecha <= -10 ? "mal" : "") + '"><b>' + (p.brecha == null ? "—" : p.brecha) + '</b><span class="mu">pts brecha</span></div>' +
-      '<div class="' + (p.alertas_altas ? "mal" : "") + '"><b>' + p.alertas + '</b><span class="mu">alertas' + (p.alertas_altas ? " (" + p.alertas_altas + " altas)" : "") + "</span></div>" +
-      "<div><b>" + p.obs_abiertas + '</b><span class="mu">obs. abiertas</span></div></div>' +
-      '<div class="mu">Actualizado ' + fmtFecha(p.ultima_actualizacion) + " · Productividad " + p.productividad + "%" + (p.aportes_pendientes ? " · " + p.aportes_pendientes + " aporte(s) por revisar" : "") + "</div>" + lineaCamara(p)
-      : '<p class="vacio-msg" style="padding:6px 0">' + (p.imagen ? "📷 Recibiendo imágenes · aún sin análisis de IA." : "⚪ Aún sin cámara ni datos.") + "</p>" + lineaCamara(p);
+      (p.observado == null ? barraActividad(p.actividad)   /* avance sin medición: actividad observada (VIS-01) */
+        : '<div class="barras">' + barra("Previsto", p.previsto, "var(--pr)") + barra("Observado", p.observado, "var(--wa)") + "</div>") +
+      datosP(p) + '<div class="mu">Productividad ' + p.productividad + "%" + "</div>" + lineaCamara(p)
+      : '<p class="vacio-msg" style="padding:6px 0">' + (p.imagen ? "Recibiendo imágenes · aún sin análisis de IA." : "Aún sin cámara ni datos.") + "</p>" + datosP(p) + lineaCamara(p);
+    cuerpo = lineaVigencia(p) + cuerpo;   /* la antigüedad del dato, antes que los indicadores */
     /* Botones de cambio de estado según las transiciones permitidas (vienen de /catalogos) */
     var tr = CAT.transiciones[p.estado_obra] || {};
     var acciones = Object.keys(tr).map(function (dest) {
       return '<button class="sm' + (dest === "Cancelado" ? " peligro" : "") + '" data-estado="' + esc(p.id) + '" data-destino="' + esc(dest) + '">' + esc(tr[dest]) + "</button>"
     }).join("");
-    var clase = p.alertas_altas && activa(p) ? " atencion" : "";
+    var clase = (p.avisos.altas && activa(p) && !p.ejemplo ? " atencion" : "") + (p.datos_vigentes || !activa(p) ? "" : " viejo") + (p.ejemplo ? " ejemplo" : "");
     if (!activa(p)) clase += " inactiva"; else if (p.estado_obra === "Suspendido") clase += " suspendida";
-    return '<div class="card proy' + clase + '"><div class="cab-p"><div><h3>' + esc(p.nombre) + '</h3><div class="mu">' + esc(p.id) + " · " + esc(p.ubicacion) + " · " + esc(p.institucion) + "</div></div>" +
-      '<div style="text-align:right">' + badgeObra(p.estado_obra) + (p.datos ? '<div style="margin-top:4px"><span class="badge ' + claseEstado(p.estado) + '" title="Diagnóstico de la IA">' + esc(p.estado) + "</span></div>" : "") + "</div></div>" + cuerpo +
+    return '<div class="card proy' + clase + '"><div class="cab-p"><div><h3>' + esc(p.nombre) + (p.ejemplo ? ' <span class="badge b-n" title="Fotos y datos sintéticos, para probar el sistema">Ejemplo</span>' : "") + '</h3><div class="mu">' + esc(p.id) + " · " + esc(p.ubicacion) + " · " + esc(p.institucion) + "</div></div>" +
+      '<div style="text-align:right">' + badgeObra(p.estado_obra) + (p.datos ? '<div style="margin-top:4px"><span class="badge ' + claseEstado(p.estado) + '" title="Diagnóstico de la IA">' + esc(textoEstado(p.estado)) + "</span></div>" : "") + "</div></div>" + cuerpo +
       '<div><div class="mu" style="margin-bottom:4px">Auditores</div><div class="chips">' + aud + "</div></div>" +
       '<div><div class="mu" style="margin-bottom:4px">Empresa ejecutora</div><div class="chips">' + emp + "</div></div>" +
       '<div class="acciones"><span class="mu" style="align-self:center">Estado:</span>' + (acciones || '<span class="mu" style="align-self:center">sin acciones (cancelado)</span>') +
-        '<button class="sm" data-historial="' + esc(p.id) + '" title="Historial de cambios de estado">🕘 Historial</button></div>' +
-      '<div class="pie"><span><button class="sm" data-editar="' + esc(p.id) + '">✏️ Editar</button> <button class="sm" data-asignar="' + esc(p.id) + '">👤 Auditores</button> <button class="sm" data-empresa="' + esc(p.id) + '">🏗️ Empresa</button></span>' +
+        '<button class="sm" data-historial="' + esc(p.id) + '" title="Historial de cambios de estado">Historial</button></div>' +
+      '<div class="pie"><span><button class="sm" data-editar="' + esc(p.id) + '">Editar</button> <button class="sm" data-asignar="' + esc(p.id) + '">Auditores</button> <button class="sm" data-empresa="' + esc(p.id) + '">Empresa</button> <button class="sm" data-fuente="' + esc(p.id) + '" title="Buscar los datos de contratación de esta obra en la fuente oficial de PROERI">Fuente oficial</button>' + (p.datos ? ' <button class="sm" data-zona="' + esc(p.id) + '" title="Área de la foto donde está la obra: la IA solo cuenta lo que cae adentro">Zona de la obra</button>' : "") + "</span>" +
       '<a class="link" href="/proyecto?p=' + encodeURIComponent(p.id) + '">Ver proyecto →</a></div></div>'
   }).join("");
   $$("[data-estado]").forEach(function (b) { b.onclick = function () { modalEstado(b.dataset.estado, b.dataset.destino) } });
   $$("[data-historial]").forEach(function (b) { b.onclick = function () { modalHistorial(b.dataset.historial) } });
   $$("[data-asignar]").forEach(function (b) { b.onclick = function () { modalAsignar(b.dataset.asignar, "auditor") } });
   $$("[data-empresa]").forEach(function (b) { b.onclick = function () { modalAsignar(b.dataset.empresa, "contratista") } });
+  $$("[data-zona]").forEach(function (b) { b.onclick = function () { modalZona(b.dataset.zona) } });
+  $$("[data-fuente]").forEach(function (b) { b.onclick = function () { modalFuente(b.dataset.fuente) } });
   $$("[data-editar]").forEach(function (b) { b.onclick = function () { api("/api/admin/proyectos/" + encodeURIComponent(b.dataset.editar)).then(modalProyecto).catch(function (e) { toast(e.message) }) } });
 }
 
@@ -314,7 +420,7 @@ function modalEstado(pid, destino) {
   $("#m-ok").onclick = function () {
     var b = this; b.disabled = true;
     api("/api/admin/proyectos/" + encodeURIComponent(pid) + "/estado", { json: { estado: destino, motivo: $("#m-motivo").value } })
-      .then(function () { cerrarModal(); toast("✅ " + p.nombre + ": " + destino); cargar() })
+      .then(function () { cerrarModal(); toast("" + p.nombre + ": " + destino); cargar() })
       .catch(function (e) { $("#m-err").textContent = e.message; b.disabled = false });
   };
 }
@@ -341,6 +447,54 @@ function opciones(lista, actual) { return lista.map(function (o) { return "<opti
 
 /* Formulario de proyecto. p = null: crear (al guardar se reabre en modo edición para configurar la cámara);
    p = proyecto: editar (muestra además el token de la API de imágenes y "Probar clima"). */
+/* ---------- Zona de la obra (src/ia/zona.py) ----------
+   Sobre una foto reciente de la cámara se marca el área de la obra con clics (cada clic agrega un punto del polígono).
+   Las detecciones de esa foto se ven como cajas: verdes las que cuentan (su punto de apoyo, el centro del borde
+   inferior, cae dentro), grises las que quedan fuera. Al guardar, se recalculan los conteos de TODAS las fotos de la
+   obra desde las cajas guardadas (sin volver a correr la IA) y se vuelve a publicar la obra. */
+function modalZona(pid) {
+  api("/api/admin/proyectos/" + encodeURIComponent(pid) + "/zona").then(function (z) {
+    if (!z.foto) { abrirModal("<h2>Zona de la obra</h2><p class='vacio-msg'>Esta obra aún no tiene fotos analizadas por la IA.</p>"); return }
+    var F = z.foto, P = (z.puntos || []).slice();
+    abrirModal("<h2>Zona de la obra · " + esc(pid) + '</h2><p class="mu" style="margin-top:0">Haga clic sobre la foto para marcar los bordes del área de la obra. ' +
+      "La IA solo contará las personas, la maquinaria y los vehículos cuyo punto de apoyo caiga adentro (por ejemplo, para no contar el tránsito de la calle). " +
+      "Verde: cuenta · gris: queda fuera.</p>" +
+      '<div class="zona-lienzo"><img src="' + esc(F.url) + '" alt="Foto de referencia de la cámara"><svg id="z-svg" viewBox="0 0 ' + F.ancho + " " + F.alto + '" preserveAspectRatio="none"></svg></div>' +
+      '<p class="mu" id="z-res" style="margin:8px 0 0"></p><p class="err" id="z-err"></p>' +
+      '<p class="fila" style="margin:10px 0 0"><button type="button" id="z-deshacer">Deshacer punto</button><button type="button" id="z-borrar">Toda la foto (sin zona)</button>' +
+      '<span class="grow"></span><button class="pri" id="z-guardar">Guardar y recalcular</button><button type="button" data-cerrar>Cerrar</button></p>', true);
+    var svg = $("#z-svg");
+    function dibujar() {
+      var dentroZ = function (c) { if (P.length < 3) return true; var x = (c[0] + c[2]) / 2 / F.ancho, y = c[3] / F.alto, d = false;
+        for (var i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) d = !d; return d };
+      var n = { persona: [0, 0], vehiculo: [0, 0] };
+      var cajas = F.cajas.map(function (d) { var ok = dentroZ(d.caja); n[d.clase][ok ? 0 : 1]++;
+        return '<rect x="' + d.caja[0] + '" y="' + d.caja[1] + '" width="' + (d.caja[2] - d.caja[0]) + '" height="' + (d.caja[3] - d.caja[1]) + '" class="' + (ok ? "z-ok" : "z-fuera") + '"/>' }).join("");
+      var pts = P.map(function (p) { return (p[0] * F.ancho) + "," + (p[1] * F.alto) }).join(" ");
+      svg.innerHTML = cajas + (P.length ? '<polygon points="' + pts + '" class="z-pol"/>' : "") +
+        P.map(function (p) { return '<circle cx="' + p[0] * F.ancho + '" cy="' + p[1] * F.alto + '" r="' + F.ancho / 160 + '" class="z-pto"/>' }).join("");
+      $("#z-res").textContent = (P.length >= 3 ? "Zona de " + P.length + " puntos. " : P.length ? "Marque al menos 3 puntos. " : "Sin zona: cuenta toda la foto. ") +
+        "En esta foto contarían " + n.persona[0] + " persona(s) y " + n.vehiculo[0] + " vehículo(s)" + (n.persona[1] + n.vehiculo[1] ? "; quedan fuera " + n.persona[1] + " y " + n.vehiculo[1] + "." : ".");
+    }
+    svg.addEventListener("click", function (e) {
+      var r = svg.getBoundingClientRect();
+      P.push([Math.round((e.clientX - r.left) / r.width * 1e4) / 1e4, Math.round((e.clientY - r.top) / r.height * 1e4) / 1e4]); dibujar();
+    });
+    $("#z-deshacer").onclick = function () { P.pop(); dibujar() };
+    $("#z-borrar").onclick = function () { P = []; dibujar() };
+    $("#z-guardar").onclick = function () {
+      if (P.length && P.length < 3) { $("#z-err").textContent = "La zona necesita al menos 3 puntos (o ninguno, para contar toda la foto)."; return }
+      var b = this; b.disabled = true; b.textContent = "Recalculando…"; $("#z-err").textContent = "";
+      api("/api/admin/proyectos/" + encodeURIComponent(pid) + "/zona", { method: "PUT", json: { puntos: P.length ? P : null } }).then(function (r) {
+        $("#z-res").textContent = "Listo: " + r.fotos + " fotos recalculadas. Fotos con maquinaria o vehículos: " + r.antes.con_vehiculos + " → " + r.despues.con_vehiculos +
+          "; con personas: " + r.antes.con_personas + " → " + r.despues.con_personas + ".";
+        b.textContent = "Guardar y recalcular"; b.disabled = false; toast("Zona guardada y conteos recalculados"); cargar();
+      }).catch(function (e) { $("#z-err").textContent = e.message; b.textContent = "Guardar y recalcular"; b.disabled = false });
+    };
+    dibujar();
+  }).catch(function (e) { toast(e.message) });
+}
+
 function modalProyecto(p) {
   var nuevo = !p; p = p || { estado: "En ejecución", provincia: "" };
   abrirModal("<h2>" + (nuevo ? "Nuevo proyecto" : "Editar " + esc(p.id)) + '</h2><form id="f-proy" novalidate>' +
@@ -355,13 +509,14 @@ function modalProyecto(p) {
       campo("fp-contratacion", "N.º de contratación (SICOP)", p.contratacion) + campo("fp-monto", "Monto del contrato (₡)", p.monto_crc, { attrs: ' type="number" min="0" step="any"' }) +
       campo("fp-cronograma", "Versión del cronograma", p.cronograma, { attrs: ' placeholder="v1 (01-ago-2026)"' }) +
       campo("fp-inicio", "Fecha de inicio", p.fecha_inicio, { attrs: ' type="date"' }) + campo("fp-fin", "Fecha de fin prevista", p.fecha_fin, { attrs: ' type="date"' }) +
-    "</div></fieldset>" +
+    "</div>" + (nuevo ? "" : '<p class="fila sug" style="margin:8px 0 0"><button type="button" class="sm" id="fp-sug-plazo">Usar las fechas de la contratación</button><span class="mu" id="fp-sug-plazo-txt"></span></p>') +
+    "</fieldset>" +
     '<fieldset><legend>Ubicación</legend><div class="g3f">' +
       '<div><label for="fp-provincia" class="req">Provincia</label><select id="fp-provincia"><option value="">— Seleccione —</option>' + opciones(CAT.provincias, p.provincia) + "</select></div>" +
       campo("fp-canton", "Cantón", p.canton, { req: 1 }) + campo("fp-distrito", "Distrito", p.distrito) + "</div>" +
       campo("fp-direccion", "Dirección / señas", p.direccion) +
       '<div class="g2f">' + campo("fp-lat", "Latitud", p.lat, { req: 1, attrs: ' inputmode="decimal" placeholder="9.9795"' }) + campo("fp-lng", "Longitud", p.lng, { req: 1, attrs: ' inputmode="decimal" placeholder="-83.0408"' }) + "</div>" +
-      '<p class="fila" style="margin:8px 0 0"><span id="fp-coord" class="mu" style="flex:1">Ingrese las coordenadas de la obra.</span><button type="button" class="sm" id="fp-gps">📍 Usar mi ubicación</button></p>' +
+      '<p class="fila" style="margin:8px 0 0"><span id="fp-coord" class="mu" style="flex:1">Ingrese las coordenadas de la obra.</span><button type="button" class="sm" id="fp-gps">Usar mi ubicación</button></p>' +
       '<iframe class="mapa hide" id="fp-mapa" title="Vista previa de la ubicación" loading="lazy" referrerpolicy="no-referrer"></iframe>' +
       '<p class="mu hide" id="fp-mapa-link" style="margin:6px 0 0"></p></fieldset>' +
     '<fieldset><legend>Cámara y datos</legend><div class="g2f">' +
@@ -373,8 +528,9 @@ function modalProyecto(p) {
         campo("fp-desde", "Horario de captura: desde", p.captura_desde, { attrs: ' type="time"' }) +
         campo("fp-hasta", "hasta", p.captura_hasta, { attrs: ' type="time"' }) +
       '</div><p class="mu" id="fp-esperadas" style="margin:6px 0 0"></p>' +
+      (nuevo ? "" : '<p class="fila sug" style="margin:8px 0 0"><button type="button" class="sm" id="fp-sug-camara">Usar lo que manda la cámara</button><span class="mu" id="fp-sug-camara-txt"></span></p>') +
       (nuevo ? '<p class="mu">Al guardar podrá generar el token de la API de imágenes para la cámara.</p>' : '<div id="fp-token"></div>' +
-        '<p class="fila" style="margin:12px 0 0"><button type="button" class="sm" id="fp-clima">🌦️ Probar clima en estas coordenadas</button><span id="fp-clima-res" class="mu"></span></p>') +
+        '<p class="fila" style="margin:12px 0 0"><button type="button" class="sm" id="fp-clima">Probar clima en estas coordenadas</button><span id="fp-clima-res" class="mu"></span></p>') +
     "</fieldset>" +
     /* Configuración del ETL de imágenes (ADM-03). Antes estaba escrita en backend/config.py (config.ETL). */
     '<fieldset><legend>Imágenes desde Google Drive (ETL)</legend>' +
@@ -399,7 +555,7 @@ function modalProyecto(p) {
   function revisar() {
     var a = parseFloat(String(lat.value).replace(",", ".")), b = parseFloat(String(lng.value).replace(",", ".")), m = $("#fp-coord");
     if (isNaN(a) || isNaN(b)) { m.className = "mu"; m.textContent = "Ingrese las coordenadas de la obra."; $("#fp-mapa").classList.add("hide"); $("#fp-mapa-link").classList.add("hide"); return }
-    if (!enCR(a, b)) { m.className = "coord-mal"; m.textContent = "⚠️ Fuera de Costa Rica. ¿Invirtió latitud y longitud o falta el signo negativo de la longitud?"; $("#fp-mapa").classList.add("hide"); return }
+    if (!enCR(a, b)) { m.className = "coord-mal"; m.textContent = "Fuera de Costa Rica. ¿Invirtió latitud y longitud o falta el signo negativo de la longitud?"; $("#fp-mapa").classList.add("hide"); return }
     m.className = "coord-ok"; m.textContent = "✓ Coordenadas dentro de Costa Rica. Verifique en el mapa que el marcador esté sobre la obra.";
     var d = 0.006, src = "https://www.openstreetmap.org/export/embed.html?bbox=" + (b - d) + "," + (a - d) + "," + (b + d) + "," + (a + d) + "&layer=mapnik&marker=" + a + "," + b;
     var f = $("#fp-mapa"); if (f.dataset.src !== src) { f.src = src; f.dataset.src = src } f.classList.remove("hide");
@@ -420,10 +576,35 @@ function modalProyecto(p) {
     var n = parseInt($("#fp-intervalo").value, 10), d = $("#fp-desde").value || "00:00", h = $("#fp-hasta").value || "23:59", m = $("#fp-esperadas");
     var min = function (x) { return parseInt(x.slice(0, 2), 10) * 60 + parseInt(x.slice(3, 5), 10) };
     if (!n || n < 1) { m.textContent = "Indique la frecuencia para saber cuántas fotos deberían llegar por día (se usará para detectar cámaras caídas)."; return }
-    if (min(h) <= min(d)) { m.textContent = "⚠️ La hora de fin debe ser posterior a la de inicio."; return }
+    if (min(h) <= min(d)) { m.textContent = "La hora de fin debe ser posterior a la de inicio."; return }
     m.textContent = "≈ " + (Math.floor((min(h) - min(d)) / n) + 1) + " fotos esperadas por día (" + d + " a " + h + ").";
   }
   ["fp-intervalo", "fp-desde", "fp-hasta"].forEach(function (id) { $("#" + id).oninput = esperadas }); esperadas();
+
+  /* Sugerencias (GET /api/admin/proyectos/{pid}/sugerencias, src/sugerencias.py): llenan el formulario SIN guardar;
+     el administrador revisa, ajusta y guarda. Se piden una vez, al primer clic. */
+  if (!nuevo) {
+    var sug = null, pedir = function () { return sug ? Promise.resolve(sug) : api("/api/admin/proyectos/" + encodeURIComponent(p.id) + "/sugerencias").then(function (s) { sug = s; return s }) };
+    $("#fp-sug-camara").onclick = function () {
+      pedir().then(function (s) {
+        var c = s.captura, t = $("#fp-sug-camara-txt");
+        if (!c) { t.textContent = "La cámara todavía no envió fotos: no hay nada que medir."; return }
+        if (c.intervalo_min) $("#fp-intervalo").value = c.intervalo_min;
+        $("#fp-desde").value = c.desde; $("#fp-hasta").value = c.hasta; esperadas();
+        t.textContent = c.texto + " Revise y guarde.";
+      }).catch(function (e) { toast(e.message) });
+    };
+    $("#fp-sug-plazo").onclick = function () {
+      pedir().then(function (s) {
+        var k = s.plazo, t = $("#fp-sug-plazo-txt");
+        if (!k) { t.textContent = "No hay datos de contratación con fechas para esta obra (Proyectos → «Datos de contratación»)."; return }
+        if (k.inicio) $("#fp-inicio").value = k.inicio;
+        if (k.fin) $("#fp-fin").value = k.fin;
+        t.textContent = k.texto + " Revise y guarde.";
+        t.className = k.verificado ? "mu" : "coord-mal";   /* sin verificar: se marca en rojo */
+      }).catch(function (e) { toast(e.message) });
+    };
+  }
 
   /* Períodos excluidos: "desde | hasta | motivo" por línea -> [{desde, hasta, motivo}]. Una línea mal escrita se
      envía tal cual para que el servidor devuelva el mensaje de error correspondiente. */
@@ -447,7 +628,7 @@ function modalProyecto(p) {
     var boton = $('#f-proy button[type="submit"]'); boton.disabled = true;
     (nuevo ? api("/api/admin/proyectos", { json: datos }) : api("/api/admin/proyectos/" + encodeURIComponent(p.id), { method: "PUT", json: datos }))
       .then(function (r) {
-        toast(nuevo ? "✅ Proyecto " + r.id + " creado" : "✅ Cambios guardados"); cargar();
+        toast(nuevo ? "Proyecto " + r.id + " creado" : "Cambios guardados"); cargar();
         if (nuevo) return api("/api/admin/proyectos/" + encodeURIComponent(r.id)).then(modalProyecto);  /* sigue abierto para configurar la cámara */
         cerrarModal();
       }).catch(function (x) { $("#m-err").textContent = x.message; $("#m-err").scrollIntoView({ block: "nearest" }) })
@@ -466,7 +647,7 @@ function pintarToken(p, nuevoToken) {
     '<pre class="ej">curl -H "Authorization: Bearer ' + esc(nuevoToken || "dia_…") + '" \
   -F foto=@captura.jpg -F tomada=2026-10-24T14:30:00 \
   ' + esc(url) + "</pre>" +
-    '<p style="margin:10px 0 0"><button type="button" class="sm" id="fp-gen">' + (p.camara_api || nuevoToken ? "↻ Generar nuevo token" : "🔑 Generar token") + "</button> " +
+    '<p style="margin:10px 0 0"><button type="button" class="sm" id="fp-gen">' + (p.camara_api || nuevoToken ? "↻ Generar nuevo token" : "Generar token") + "</button> " +
     (p.camara_api || nuevoToken ? '<button type="button" class="sm" id="fp-rev">Revocar</button>' : "") + "</p>";
   if ($("#fp-copiar")) $("#fp-copiar").onclick = function () { $("#fp-tok").select(); (navigator.clipboard ? navigator.clipboard.writeText(nuevoToken) : Promise.resolve(document.execCommand("copy"))).then(function () { toast("Token copiado") }) };
   $("#fp-gen").onclick = function () {
@@ -486,6 +667,67 @@ function probarClima(pid) {
     .catch(function (e) { r.innerHTML = '<span class="coord-mal">' + esc(e.message) + "</span>" });
 }
 $("#nuevo-p").onclick = function () { modalProyecto(null) };
+/* Carga de datos de contratación (POST /api/admin/contrataciones/carga, src/contratacion.py). Una fila por obra y
+   procedimiento; volver a cargar actualiza sin duplicar. Todo queda "Propuesto" hasta que se verifique en el panel. */
+$("#carga-k").onclick = function () {
+  abrirModal('<h2>Datos de contratación</h2><p class="mu" style="margin-top:0">Contratista, ofertas, montos y fechas de cada obra según las fuentes oficiales ' +
+    '(E-PROERI, SICOP, MEP, CONAVI). Use la plantilla: una fila por obra y procedimiento, identificada por el <b>ID del proyecto</b> en dIAra (nunca por el nombre). ' +
+    'Si una fila tiene un error no se guarda nada y se indica cuál. Lo cargado queda <b>propuesto</b>: se revisa y se marca verificado en la sección «Contratación» de cada obra.</p>' +
+    '<p><a class="btn sm" href="/api/admin/contrataciones/plantilla.csv">Descargar plantilla (CSV)</a></p>' +
+    '<form id="f-k"><label for="k-arch">Archivo (CSV o Excel)</label><input id="k-arch" type="file" accept=".csv,.xlsx,.xls" required>' +
+    '<p class="err" id="k-err" role="alert"></p><div id="k-res"></div>' +
+    '<p class="fila" style="margin:12px 0 0"><button class="pri" id="k-btn">Cargar</button><button type="button" data-cerrar>Cerrar</button></p></form>', true);
+  $("#f-k").onsubmit = function (ev) {
+    ev.preventDefault();
+    var a = $("#k-arch").files[0], b = $("#k-btn"); if (!a) return;
+    var f = new FormData(); f.append("archivo", a); b.disabled = true; $("#k-err").textContent = ""; $("#k-res").innerHTML = "";
+    api("/api/admin/contrataciones/carga", { method: "POST", body: f }).then(function (r) {
+      $("#k-res").innerHTML = '<p class="card" style="margin:10px 0 0">' + r.filas + " fila(s): " + r.nuevas + " nueva(s), " + r.actualizadas + " actualizada(s), " + r.sin_cambios + " sin cambios." +
+        (r.actualizadas ? " Los procedimientos que cambiaron vuelven a quedar propuestos." : "") + "</p>";
+      b.disabled = false;
+    }).catch(function (e) { $("#k-err").textContent = e.message; b.disabled = false });
+  };
+};
+/* ---------- Fuente oficial de PROERI (src/fuente_oficial.py) ----------
+   Herramienta del administrador: busca la obra por su código oficial SOLO cuando se pide (no hay tarea automática),
+   muestra qué cambia frente a lo que tiene dIAra y, si el administrador confirma, lo carga como «Propuesto» (una
+   persona lo verifica después en la sección Contratación de la obra). La respuesta original queda guardada. */
+function modalFuente(pid, codigo) {
+  var p = S.proyectos.filter(function (x) { return x.id === pid })[0];
+  abrirModal('<h2 style="margin-top:0">Fuente oficial · ' + esc(p.nombre) + '</h2><p class="mu" style="margin-top:0">Datos de contratación que publica PROERI ' +
+    '(tablero E-Reporting, corte mensual). Se consulta solo ahora, una obra a la vez. Nada se guarda hasta que usted lo confirme, y lo que cargue queda <b>propuesto</b>.</p>' +
+    '<form id="f-fuente" class="fila" style="align-items:end"><span style="flex:1"><label for="fo-cod">Código oficial de la obra</label><input id="fo-cod" placeholder="MEP-CE-029 o CONAVI-PU-069" value="' + esc(codigo || "") + '"></span>' +
+    '<button class="pri" id="fo-buscar">Buscar</button></form><div id="fo-res" style="margin-top:12px"><p class="vacio-msg">Consultando la fuente oficial…</p></div>' +
+    '<p class="fila" style="margin:12px 0 0"><button type="button" data-cerrar>Cerrar</button></p>', true);
+  $("#f-fuente").onsubmit = function (ev) { ev.preventDefault(); buscarFuente(pid, $("#fo-cod").value.trim()) };
+  buscarFuente(pid, codigo);
+}
+function buscarFuente(pid, codigo) {
+  var res = $("#fo-res"); res.innerHTML = '<p class="vacio-msg">Consultando la fuente oficial (unos segundos)…</p>'; $("#fo-buscar").disabled = true;
+  api("/api/admin/proyectos/" + encodeURIComponent(pid) + "/fuente-oficial" + (codigo ? "?codigo=" + encodeURIComponent(codigo) : "")).then(function (r) {
+    $("#fo-buscar").disabled = false; $("#fo-cod").value = r.codigo;
+    var n = r.cambios.filter(function (c) { return c.cambia }).length, ult = r.avances[r.avances.length - 1];
+    var v = function (x) { return x == null || x === "" ? '<span class="mu">—</span>' : esc(/^\d{4}-\d{2}-\d{2}$/.test(String(x)) ? fmtFecha(x) : typeof x === "number" ? x.toLocaleString("es-CR") : x) };
+    res.innerHTML = '<div class="card" style="margin:0 0 10px"><b>' + esc(r.obra.nombre || r.codigo) + '</b> <span class="mu">· ' + esc(r.obra.ubicacion) + "</span>" +
+      '<div class="mu" style="font-size:13px">Confirme que es la misma obra antes de cargar. ' + (r.nuevo_procedimiento ? "El procedimiento <b>" + esc(r.numero) + "</b> es nuevo en dIAra." : "Procedimiento " + esc(r.numero) + ".") + "</div></div>" +
+      '<div class="tabla"><table class="fo-tabla"><thead><tr><th>Dato</th><th>En dIAra</th><th>Fuente oficial</th></tr></thead><tbody>' +
+      r.cambios.map(function (c) { return "<tr" + (c.cambia ? ' style="background:var(--prt)"' : "") + "><td>" + esc(c.etiqueta) + "</td><td>" + v(c.actual) + "</td><td>" + (c.cambia ? "<b>" + v(c.nuevo) + "</b>" : v(c.nuevo)) + "</td></tr>" }).join("") +
+      "</tbody></table></div>" +
+      '<p style="margin:10px 0 0">' + (n ? "<b>" + n + " dato(s) distinto(s)</b> (resaltados)." : "Los datos coinciden con lo que ya tiene dIAra.") +
+      (ult ? " Avance físico oficial: <b>" + ult.avance + " %</b> al " + fmtFecha(ult.fecha) + " (" + r.avances.length + " reporte(s))." : " La fuente no reporta avance físico.") + "</p>" +
+      '<p class="mu" style="margin:4px 0 0;font-size:12.5px">No se toman de la fuente el monto adjudicado y su moneda, las ofertas ni el presupuesto base: se conservan los de dIAra. Respuesta original guardada: ' + esc(r.archivo) + ".</p>" +
+      '<p class="fila" style="margin:12px 0 0"><button class="pri" id="fo-cargar">' + (n || r.nuevo_procedimiento ? "Cargar como propuesto" : "Guardar solo el avance físico") + "</button></p>";
+    $("#fo-cargar").onclick = function () {
+      this.disabled = true;
+      api("/api/admin/proyectos/" + encodeURIComponent(pid) + "/fuente-oficial", { method: "POST" }).then(function (x) {
+        res.innerHTML = '<p class="card" style="margin:0">Listo: ' + (x.nuevas ? "procedimiento nuevo cargado" : x.actualizadas ? "procedimiento actualizado" : "sin cambios en el procedimiento") +
+          ", " + x.avances + " reporte(s) de avance guardado(s). Queda <b>propuesto</b>: revíselo y márquelo verificado en " +
+          '<a class="link" href="/proyecto?p=' + encodeURIComponent(pid) + '#contratacion">Contratación de la obra →</a></p>';
+        toast("Datos de la fuente oficial cargados como propuestos");
+      }).catch(function (e) { toast(e.message); $("#fo-cargar").disabled = false });
+    };
+  }).catch(function (e) { $("#fo-buscar").disabled = false; res.innerHTML = '<p class="err" role="alert">' + esc(e.message) + "</p>"; $("#fo-cod").focus() });
+}
 /* Qué cambia entre auditores y empresa ejecutora al asignar: lista de la tarjeta (p.auditores / p.contratistas),
    ruta PUT /api/admin/proyectos/{pid}/{ruta} (cada una reemplaza SOLO las asignaciones de su rol) y textos */
 var ROL = {
@@ -505,7 +747,7 @@ function modalAsignar(pid, rol) {
   $("#m-ok").onclick = function () {
     var ids = $$("#mbody input:checked").map(function (i) { return +i.value });
     api("/api/admin/proyectos/" + encodeURIComponent(pid) + "/" + R.ruta, { method: "PUT", json: { usuarios: ids } })
-      .then(function () { cerrarModal(); toast("✅ Asignación guardada"); cargar() }).catch(function (e) { $("#m-err").textContent = e.message });
+      .then(function () { cerrarModal(); toast("Asignación guardada"); cargar() }).catch(function (e) { $("#m-err").textContent = e.message });
   };
 }
 
@@ -521,12 +763,12 @@ function pintarUsuarios() {
         '<td><div class="chips">' + (esAdmin ? '<span class="mu">Todos</span>' : (u.proyectos.map(function (p) { return '<span class="chip-u">' + esc(nombreP(p)) + "</span>" }).join("") || '<span class="mu">Ninguno</span>')) + "</div></td>" +
         '<td><select data-ufrec="' + u.id + '" aria-label="Frecuencia del reporte de ' + esc(u.nombre) + '" style="width:auto">' + selFrec(u.frecuencia_reporte) + "</select></td>" +
         '<td><label class="estado-u"><input type="checkbox" data-activo="' + u.id + '"' + (u.activo ? " checked" : "") + (u.id === S.yo.id ? " disabled" : "") + "> " + (u.activo ? "Activo" : "Inactivo") + "</label></td>" +
-        '<td class="num"><button class="sm" data-editaru="' + u.id + '">✏️ Editar</button> ' + (esAdmin ? "" : '<button class="sm" data-proy="' + u.id + '">Proyectos</button> ') + '<button class="sm" data-clave="' + u.id + '">Contraseña</button></td></tr>'
+        '<td class="num"><button class="sm" data-editaru="' + u.id + '">Editar</button> ' + (esAdmin ? "" : '<button class="sm" data-proy="' + u.id + '">Proyectos</button> ') + '<button class="sm" data-clave="' + u.id + '">Contraseña</button></td></tr>'
     }).join("") + "</tbody>";
   $$("#tabla-u [data-ufrec]").forEach(function (s) {
     s.onchange = function () {
       api("/api/admin/usuarios/" + s.dataset.ufrec, { method: "PATCH", json: { frecuencia: s.value } })
-        .then(function () { toast("✅ Frecuencia actualizada: " + FREC[s.value]); cargar() }).catch(function (x) { toast(x.message); cargar() });
+        .then(function () { toast("Frecuencia actualizada: " + FREC[s.value]); cargar() }).catch(function (x) { toast(x.message); cargar() });
     };
   });
   $$("#tabla-u [data-editaru]").forEach(function (b) { b.onclick = function () { modalEditarUsuario(+b.dataset.editaru) } });
@@ -550,7 +792,7 @@ function modalProyectosDe(uid) {
       if (marcados.indexOf(p.id) >= 0) ids.push(uid);
       return api("/api/admin/proyectos/" + encodeURIComponent(p.id) + "/" + R.ruta, { method: "PUT", json: { usuarios: ids } });
     });
-    Promise.all(cambios).then(function () { cerrarModal(); toast("✅ Proyectos actualizados"); cargar() }).catch(function (e) { $("#m-err").textContent = e.message });
+    Promise.all(cambios).then(function () { cerrarModal(); toast("Proyectos actualizados"); cargar() }).catch(function (e) { $("#m-err").textContent = e.message });
   };
 }
 /* Editar datos de la cuenta (PATCH parcial). Auditor/admin: nombre, correo y frecuencia del reporte.
@@ -571,7 +813,7 @@ function modalEditarUsuario(uid) {
     var cambios = { nombre: $("#e-nombre").value, correo: correo };
     if (esC) { cambios.empresa = $("#e-empresa").value; cambios.telefono = $("#e-tel").value } else cambios.frecuencia = $("#e-frec").value;
     api("/api/admin/usuarios/" + uid, { method: "PATCH", json: cambios })
-      .then(function () { cerrarModal(); toast("✅ Datos actualizados"); cargar() }).catch(function (e) { $("#m-err").textContent = e.message });
+      .then(function () { cerrarModal(); toast("Datos actualizados"); cargar() }).catch(function (e) { $("#m-err").textContent = e.message });
   };
 }
 function modalClave(uid) {
@@ -581,7 +823,7 @@ function modalClave(uid) {
     '<p class="err" id="m-err"></p><p style="margin:10px 0 0"><button class="pri" id="m-ok">Guardar</button> <button data-cerrar>Cancelar</button></p>', true);
   $("#m-clave").focus();
   $("#m-ok").onclick = function () {
-    api("/api/admin/usuarios/" + uid, { method: "PATCH", json: { clave: $("#m-clave").value } }).then(function () { cerrarModal(); toast("✅ Contraseña actualizada") }).catch(function (e) { $("#m-err").textContent = e.message });
+    api("/api/admin/usuarios/" + uid, { method: "PATCH", json: { clave: $("#m-clave").value } }).then(function () { cerrarModal(); toast("Contraseña actualizada") }).catch(function (e) { $("#m-err").textContent = e.message });
   };
 }
 /* Crear cuenta de auditor o de contratista y asignarle proyectos (solo obras activas para el contratista) */
@@ -608,7 +850,7 @@ function nuevaCuenta(rol) {
         var p = S.proyectos.filter(function (x) { return x.id === pid })[0];
         return api("/api/admin/proyectos/" + encodeURIComponent(pid) + "/" + R.ruta, { method: "PUT", json: { usuarios: p[R.lista].map(function (a) { return a.id }).concat([r.id]) } });
       }));
-    }).then(function () { cerrarModal(); toast(esC ? "✅ Contratista creado" : "✅ Auditor creado"); cargar() }).catch(function (e) { $("#m-err").textContent = e.message });
+    }).then(function () { cerrarModal(); toast(esC ? "Contratista creado" : "Auditor creado"); cargar() }).catch(function (e) { $("#m-err").textContent = e.message });
   };
 }
 $("#nuevo").onclick = function () { nuevaCuenta("auditor") };
@@ -623,7 +865,7 @@ function pintarContratistas() {
       return "<tr><td><b>" + esc(u.empresa || "—") + "</b></td><td>" + esc(u.nombre) + "</td><td>" + esc(u.correo) + (u.telefono ? '<br><span class="mu">' + esc(u.telefono) + "</span>" : "") + "</td>" +
         '<td><div class="chips">' + (u.proyectos.map(function (p) { return '<span class="chip-u">' + esc(nombreP(p)) + "</span>" }).join("") || '<span class="mu">Ninguna</span>') + "</div></td>" +
         '<td><label class="estado-u"><input type="checkbox" data-baja="' + u.id + '"' + (u.activo ? " checked" : "") + "> " + (u.activo ? "Activo" : '<span class="badge b-r">De baja</span>') + "</label></td>" +
-        '<td class="num"><button class="sm" data-editaru="' + u.id + '">✏️ Editar</button> <button class="sm" data-proy="' + u.id + '">Obras</button> <button class="sm" data-clave="' + u.id + '">Contraseña</button></td></tr>'
+        '<td class="num"><button class="sm" data-editaru="' + u.id + '">Editar</button> <button class="sm" data-proy="' + u.id + '">Obras</button> <button class="sm" data-clave="' + u.id + '">Contraseña</button></td></tr>'
     }).join("") + "</tbody>" : '<tbody><tr><td class="vacio-msg">Aún no hay cuentas de empresas ejecutoras. Cree la primera con “+ Nuevo contratista”.</td></tr></tbody>';
   $$("#tabla-c [data-baja]").forEach(function (c) {
     c.onchange = function () {
@@ -645,7 +887,10 @@ var ALERTAS = { "A-01": "Inactividad con clima apto", "A-02": "Detección de IA 
   "C-04": "Paro por lluvia con clima apto", "C-05": "Días sin bitácora",
   /* Salud de la cámara (src/salud_camara.py): la evidencia se pierde o cambia */
   "S-01": "Cámara sin fotos en su horario", "S-02": "Cobertura de fotos baja", "S-03": "Cambio de encuadre por revisar",
-  "S-04": "Días sin fotos aptas", "S-05": "Desfase entre captura y llegada", "S-06": "Cámara caída o retirada" };
+  "S-04": "Días sin fotos aptas", "S-05": "Desfase entre captura y llegada", "S-06": "Cámara caída o retirada",
+  /* Contratación según fuentes oficiales (src/contratacion.py); solo con procedimientos verificados */
+  "K-01": "Licitación con una sola oferta", "K-02": "Monto mayor al presupuesto base", "K-04": "Licitaciones fracasadas antes",
+  "K-05": "Estado oficial distinto al de dIAra" };
 function num(v, suf) { return v == null ? '<span class="mu">—</span>' : v + (suf || "") }
 function tendencia(t) {
   if (t == null) return '<span class="mu">—</span>';
@@ -668,39 +913,76 @@ function graficoBrechas(obras) {
     }).join("") +
     '<text x="' + cx + '" y="' + (con.length * alto + 16) + '" text-anchor="middle">0 · ← atraso | adelanto →</text></svg>';
 }
+/* Barra pequeña dentro de una celda (VIS-05): v de 0 a 100 (%), color y una marca opcional (p. ej. lo planificado) */
+function mb(v, color, marca, texto) {
+  if (v == null) return '<span class="mu">—</span>';
+  return '<span class="mb"><i style="width:' + Math.max(0, Math.min(100, v)) + "%;background:" + color + '"></i>' +
+    (marca != null ? '<b style="left:' + Math.max(0, Math.min(100, marca)) + '%"></b>' : "") + '</span><span class="mbv">' + (texto != null ? texto : v + "%") + "</span>";
+}
+/* Riesgo para ordenar (mismo criterio que el Home): alertas altas, vencidas, total, datos viejos, brecha */
+function riesgo(o) { var v = o.avisos || {}; return (o.ejemplo ? -1e6 : 0) + (activa(o) ? 0 : -1e5) + (v.altas || 0) * 100 + (v.vencidas || 0) * 20 + (v.total || 0) * 5 + (o.datos_vigentes ? 0 : 10) - (o.brecha || 0) }
+/* Cuando ninguna obra mide avance (Cairo P6: no dejar un gráfico vacío): una fila por obra con dos barras sobre escala
+   común, días desde la última foto (marca = umbral de 3 días) y días hábiles con actividad visible (de los últimos 30). */
+function graficoVigencia(obras) {
+  var L = obras.slice().sort(function (a, b) { return (b.datos_dias == null ? 1e9 : b.datos_dias) - (a.datos_dias == null ? 1e9 : a.datos_dias) });
+  if (!L.length) return '<p class="vacio-msg">No hay obras activas.</p>';
+  var maxD = Math.max(6, Math.max.apply(null, L.map(function (o) { return o.datos_dias || 0 })));
+  return '<div class="vig"><span></span><span class="mu">Días desde la última foto</span><span class="mu">Días hábiles con actividad visible</span>' +
+    L.map(function (o) {
+      var d = o.datos_dias, h = o.dias_habiles, a = o.dias_activos;
+      return '<b>' + esc(o.nombre) + "</b>" +
+        (d == null ? '<span class="mu">Sin fotos</span>' : '<span class="vbar"><span class="mb" style="width:100%"><i style="width:' + (100 * d / maxD) + "%;background:" + (d > 3 ? "var(--al)" : "var(--ok)") + '"></i><b style="left:' + (100 * 3 / maxD) + '%"></b></span><span class="mbv">' + d + " d</span></span>") +
+        (h ? '<span class="vbar"><span class="mb" style="width:100%"><i style="width:' + (100 * a / h) + '%;background:var(--ok)"></i></span><span class="mbv">' + a + " de " + h + "</span></span>" : '<span class="mu">—</span>');
+    }).join("") + "</div>";
+}
 function cargarSeguimiento() {
   return api("/api/admin/seguimiento").then(function (s) {
-    var O = s.obras, act = O.filter(activa), con = act.filter(function (o) { return o.brecha != null });
+    var O = s.obras, act = O.filter(function (o) { return activa(o) && !o.ejemplo }), con = act.filter(function (o) { return o.brecha != null });   /* las de ejemplo no cuentan */
     var empeoran = con.filter(function (o) { return o.tendencia_7d != null && o.tendencia_7d < 0 }).length;
-    var sinDatos = act.filter(function (o) { return o.dias_sin_datos != null && o.dias_sin_datos > 2 }).length;
+    var sinDatos = act.filter(function (o) { return !o.ejemplo && !o.datos_vigentes }).length;   /* mismo criterio que el Home (tablero.py) */
     var prom = con.length ? Math.round(con.reduce(function (a, o) { return a + o.brecha }, 0) / con.length * 10) / 10 : null;
     $("#seg-kpis").innerHTML = CAT.estados.map(function (e) { return kpi(e, (s.por_estado[e] || 0) + "", e === "Suspendido" && s.por_estado[e] ? "mal" : "") }).join("") +
       kpi("Brecha promedio (activas)", prom == null ? "—" : prom + " pts", prom != null && prom <= -10 ? "mal" : "") +
       kpi("Empeorando (7 d)", empeoran, empeoran ? "mal" : "bien", "Obras cuya brecha creció en los últimos 7 registros") +
-      kpi("Sin datos recientes", sinDatos, sinDatos ? "mal" : "bien", "Obras activas sin registro de la cámara en más de 2 días") +
+      kpi("Sin datos recientes", sinDatos, sinDatos ? "mal" : "bien", "Obras activas sin fotos nuevas en más de 3 días") +
       kpi("Cámaras con alertas", act.filter(function (o) { return o.alertas_camara }).length, act.some(function (o) { return o.alertas_camara_altas }) ? "mal" : "bien", "Obras activas con alertas S-xx (salud de la cámara)");
-    $("#seg-tabla").innerHTML = O.length ? "<thead><tr><th>Obra</th><th>Estado</th><th class='num'>Previsto</th><th class='num'>Observado</th><th class='num'>Brecha</th><th class='num'>Tendencia 7 d</th><th class='num' title='Último avance acumulado declarado en la bitácora'>Reportado empresa</th><th class='num' title='% del presupuesto por partidas ya ejecutado'>Ejecución ₡</th>" +
-      "<th class='num'>Alertas</th><th class='num' title='Salud de la cámara: última foto, cobertura de 7 días y alertas S-xx'>Cámara</th><th class='num'>Plazo</th><th class='num'>Último dato</th><th class='num'>Lluvia 7 d</th><th class='num'>Obs. / aportes</th></tr></thead><tbody>" +
-      O.map(function (o) {
-        return "<tr" + (activa(o) ? "" : ' style="opacity:.65"') + '><td><b>' + esc(o.nombre) + '</b><br><span class="mu">' + esc(o.id) + " · " + esc(o.institucion) + "</span></td><td>" + badgeObra(o.estado_obra) + "</td>" +
-          '<td class="num">' + num(o.previsto, "%") + '</td><td class="num">' + num(o.observado, "%") + '</td><td class="num"><b class="' + (o.brecha != null && o.brecha <= -10 ? "neg" : "") + '">' + num(o.brecha) + "</b></td>" +
-          '<td class="num">' + tendencia(o.tendencia_7d) + "</td>" +
-          '<td class="num">' + (o.reportado == null ? '<span class="mu">' + (o.empresa_asignada ? "—" : "Sin empresa") + "</span>" : '<span class="' + (o.observado != null && o.reportado - o.observado > 5 ? "neg" : "") + '">' + o.reportado + "%</span>") + "</td>" +
-          '<td class="num">' + (o.pct_financiero == null ? '<span class="mu">—</span>' : '<span class="' + (o.observado != null && o.pct_financiero - o.observado > 10 ? "neg" : "") + '">' + o.pct_financiero + "%</span>") + '</td><td class="num">' + (o.alertas ? o.alertas + (o.alertas_altas ? ' <span class="badge b-r">' + o.alertas_altas + " altas</span>" : "") : '<span class="mu">0</span>') + "</td>" +
-          '<td class="num">' + (o.ultima_foto ? fmtFecha(o.ultima_foto) + '<br><span class="' + (o.dias_sin_fotos > 2 ? "neg" : "mu") + '">hace ' + o.dias_sin_fotos + " d" + (o.cobertura_7d != null ? " · " + o.cobertura_7d + "%" : "") + "</span>" : '<span class="mu">Sin fotos</span>') +
-            (o.alertas_camara ? '<br><span class="badge ' + (o.alertas_camara_altas ? "b-r" : "b-o") + '" title="' + esc(o.alertas_camara_codigos.join(", ")) + '">' + o.alertas_camara + " S-xx</span>" : "") + "</td>" +
-          '<td class="num" title="% del plazo contractual transcurrido">' + (o.plazo_pct == null ? '<span class="mu" title="Faltan fechas de inicio y fin">—</span>' : o.plazo_pct + "%" + (o.dias_restantes < 0 ? '<br><span class="neg">vencido</span>' : '<br><span class="mu">' + o.dias_restantes + " d</span>")) + "</td>" +
-          '<td class="num">' + (o.ultima_actualizacion ? fmtFecha(o.ultima_actualizacion) + '<br><span class="' + (o.dias_sin_datos > 2 ? "neg" : "mu") + '">hace ' + o.dias_sin_datos + " d</span>" : '<span class="mu">Sin datos</span>') + "</td>" +
-          '<td class="num">' + (o.lluvia_7d == null ? '<span class="mu">—</span>' : o.lluvia_7d + ' mm<br><span class="mu">' + o.no_aptos_7d + " no aptos</span>") + "</td>" +
-          '<td class="num">' + o.obs_abiertas + " / " + o.aportes_pendientes + "</td></tr>"
+    var U = 3;   /* config.UMBRALES["datos_vigentes_dias"] */
+    $("#seg-tabla").innerHTML = O.length ? "<thead><tr><th>Obra <span class='mu' style='font-weight:400'>(por riesgo)</span></th><th>Último dato</th><th>Avance prev. / obs.</th>" +
+      "<th title='Presupuesto ejecutado; la marca es lo planificado en el cronograma de la empresa a la fecha del último costo'>Gasto frente al plan</th>" +
+      "<th title='% del plazo contractual transcurrido'>Plazo</th><th title='Obra, empresa, contratación y cámara'>Alertas</th><th title='Fotos recibidas ÷ esperadas, últimos 7 días'>Cámara 7 d</th><th class='num' title='Observaciones del auditor sin resolver'>Obs. abiertas</th></tr></thead><tbody>" +
+      O.slice().sort(function (a, b) { return riesgo(b) - riesgo(a) }).map(function (o) {
+        var v = o.avisos || { total: 0, altas: 0, vencidas: 0 };
+        var dd = o.datos_dias, ultimo = dd == null ? '<span class="mu">Sin fotos</span>' : mb(Math.min(100, dd / 30 * 100), dd > U ? "var(--al)" : "var(--ok)", U / 30 * 100, dd === 0 ? "hoy" : dd + " d");
+        var avance = o.observado == null ? '<span class="mu">Sin medir</span>' : mb(o.observado, "var(--pr)", o.previsto, o.previsto + " / " + o.observado + "%") +
+          '<div class="mu" style="font-size:12px">' + (o.brecha > 0 ? "+" : "") + o.brecha + " pts " + tendencia(o.tendencia_7d) + "</div>";
+        var gasto = o.pct_financiero == null ? '<span class="mu">' + (o.empresa_asignada ? "Sin costos" : "Sin empresa") + "</span>" :
+          mb(o.pct_financiero, o.planificado_al_gasto != null && o.pct_financiero - o.planificado_al_gasto > 20 ? "var(--al)" : "var(--wa)", o.planificado_al_gasto) +
+          (o.planificado_al_gasto != null ? '<div class="mu" style="font-size:12px">plan ' + o.planificado_al_gasto + "% al " + fmtFecha(o.financiero_fecha).slice(0, 5) + "</div>" : "");
+        var plazo = o.plazo_pct == null ? '<span class="mu" title="Faltan fechas de inicio y fin">Sin fechas</span>' : mb(o.plazo_pct, o.dias_restantes < 0 ? "var(--al)" : "var(--mu)", null, o.dias_restantes < 0 ? "vencido" : o.plazo_pct + "%");
+        var alertas = v.total ? '<span class="mb"><i style="width:' + Math.min(100, v.altas * 10) + '%;background:var(--al)"></i><i style="width:' + Math.min(100 - Math.min(100, v.altas * 10), (v.total - v.altas) * 10) + '%;background:var(--wa)"></i></span><span class="mbv">' + v.total +
+          (v.altas ? ' <span class="neg">(' + v.altas + " altas)</span>" : "") + "</span>" + (v.vencidas ? '<div class="mu" style="font-size:12px">' + v.vencidas + " vencida(s)</div>" : "") : '<span class="mu">0</span>';
+        var cam = o.cobertura_7d == null ? '<span class="mu">' + (o.alertas_camara ? o.alertas_camara_codigos.join(", ") : "—") + "</span>" : mb(o.cobertura_7d, o.cobertura_7d < 60 ? "var(--al)" : "var(--ok)");
+        return "<tr" + (activa(o) ? "" : ' style="opacity:.65"') + '><td><b>' + esc(o.nombre) + "</b>" + (o.ejemplo ? ' <span class="badge b-n">Ejemplo</span>' : "") + '<br><span class="mu">' + esc(o.id) + " · " + esc(o.institucion) + "</span> " + badgeObra(o.estado_obra) + "</td>" +
+          "<td>" + ultimo + "</td><td>" + avance + "</td><td>" + gasto + "</td><td>" + plazo + "</td><td>" + alertas + "</td><td>" + cam + '</td><td class="num">' + o.obs_abiertas + "</td></tr>"
       }).join("") + "</tbody>" : '<tbody><tr><td class="vacio-msg">No hay obras registradas.</td></tr></tbody>';
-    $("#seg-grafico").innerHTML = graficoBrechas(act);
+    /* Título = hallazgo (Cairo P2). Con obras que miden avance: la brecha; si ninguna lo mide: vigencia y actividad */
+    if (con.length) {
+      var peor = con.slice().sort(function (a, b) { return a.brecha - b.brecha })[0];
+      $("#seg-graf-tit").textContent = peor.brecha <= -10 ? peor.nombre + " es la más atrasada: " + peor.brecha + " pts" : "Ninguna obra con atraso mayor a 10 pts (peor: " + peor.brecha + ")";
+      $("#seg-graf-que").textContent = "Brecha de avance por obra (observado − previsto)";
+      $("#seg-grafico").innerHTML = graficoBrechas(act);
+    } else {
+      var viejas = act.filter(function (o) { return !o.datos_vigentes }).length;
+      $("#seg-graf-tit").textContent = viejas ? viejas + " de " + act.length + " obras sin fotos recientes" : "Todas las obras tienen fotos recientes";
+      $("#seg-graf-que").textContent = "Ninguna obra mide aún avance físico: último dato y actividad observada por obra";
+      $("#seg-grafico").innerHTML = graficoVigencia(act);
+    }
     var codigos = Object.keys(s.alertas_por_codigo), tot = codigos.reduce(function (a, c) { return a + s.alertas_por_codigo[c] }, 0);
     $("#seg-alertas").innerHTML = codigos.length ? codigos.map(function (c) {
       var n = s.alertas_por_codigo[c];
       return barra(c, Math.round(n / tot * 100), "var(--al)", n) +
         '<div class="mu" style="margin:-2px 0 8px 86px;font-size:12px">' + esc(ALERTAS[c] || "") + "</div>"
-    }).join("") : '<p class="vacio-msg">✅ Sin alertas activas.</p>';
+    }).join("") : '<p class="vacio-msg">Sin alertas activas.</p>';
     $("#seg-historial").innerHTML = s.historial.length ? s.historial.map(function (h) { return filaHistorial(h, true) }).join("") + '<p class="mu" style="margin:6px 0 0">Fechas en UTC.</p>'
       : '<p class="vacio-msg">Aún no hay cambios de estado registrados.</p>';
   });
@@ -732,6 +1014,7 @@ function cargarAnalisis() {
 }
 function cargarClima() {
   return api("/api/admin/clima").then(function (c) {
+    S.clima = c;   /* para la tarjeta de Clima del Resumen */
     var VAR = { google: "GOOGLE_MAPS_API_KEY", openmeteo: "OPEN_METEO_ACTIVO=1 (sin clave)", meteoblue: "METEOBLUE_API_KEY", meteosource: "METEOSOURCE_API_KEY" };
     var P = c.proveedores, activos = P.filter(function (x) { return x.configurado });
     $("#g-estado").innerHTML = '<div class="tabla"><table><thead><tr><th>Fuente</th><th>Estado</th><th>Historial</th><th>Variable</th></tr></thead><tbody>' + P.map(function (x) {
@@ -756,7 +1039,7 @@ $("#g-actualizar").onclick = function () {
   var b = this; b.disabled = true; b.textContent = "Actualizando…"; $("#g-res").textContent = "";
   api("/api/admin/clima/actualizar", { method: "POST" }).then(function (r) {
     $("#g-res").innerHTML = r.map(function (x) {
-      return "<b>" + esc(x.proyecto) + "</b>: " + x.fuentes.map(function (f) { return esc(f.fuente) + " " + (f.ok ? "✓ " + f.horas + " h, " + f.pronostico + " d" : '<span style="color:var(--al)" title="' + esc(f.error) + '">✗ error</span>') }).join(" · ")
+      return "<b>" + esc(x.proyecto) + "</b>: " + x.fuentes.map(function (f) { return esc(f.fuente) + " " + (f.ok ? "✓ " + f.horas + " h, " + f.pronostico + " d" : '<span style="color:var(--al-t)" title="' + esc(f.error) + '">✗ error</span>') }).join(" · ")
     }).join("<br>");
     return cargarClima();
   }).catch(function (e) { $("#g-res").textContent = e.message }).then(function () { b.disabled = false; b.textContent = "↻ Actualizar ahora" });
@@ -786,7 +1069,7 @@ $("#f-ajustes").onsubmit = function (e) {
   api("/api/admin/reportes/ajustes", { method: "PUT", json: datos }).then(function () {
     if (!archivo) return;
     var f = new FormData(); f.append("archivo", archivo); return api("/api/admin/reportes/logo", { method: "POST", body: f });
-  }).then(function () { toast("✅ Configuración guardada"); $("#aj-logo").value = ""; return Promise.all([cargarAjustes(), cargarReportes()]) })
+  }).then(function () { toast("Configuración guardada"); $("#aj-logo").value = ""; return Promise.all([cargarAjustes(), cargarReportes()]) })
     .catch(function (x) { $("#aj-err").textContent = x.message });
 };
 $("#aj-logo-quitar").onclick = function () {
@@ -798,6 +1081,7 @@ $("#aj-logo-quitar").onclick = function () {
 function cargarReportes() {
   return Promise.all([api("/api/admin/reportes/estado"), api("/api/admin/reportes/envios?limite=40")]).then(function (x) {
     var e = x[0], H = x[1];
+    S.rep = e;   /* para la tarjeta de Reportes del Resumen */
     /* Tres bloques: servidor de correo, calendario y envío automático (src/programador.py) */
     var g = e.automatico, s = e.smtp_info, hh = (e.hora < 10 ? "0" : "") + e.hora + ":00";
     $("#rep-config").innerHTML = '<div class="fila" style="gap:16px;align-items:flex-start">' +
@@ -817,13 +1101,13 @@ function cargarReportes() {
           '<td><select data-frec="' + p.id + '" aria-label="Frecuencia del reporte de ' + esc(p.nombre) + '" style="width:auto">' + selFrec(f) + "</select></td>" +
           '<td class="num">' + p.proyectos + "</td><td>" + (p.proximo ? "<b>" + diaSemana(p.proximo) + " " + fmtFecha(p.proximo) + '</b><br><span class="mu">' + esc(p.proximo_periodo) + "</span>" : '<span class="mu">—</span>') + "</td>" +
           "<td>" + (p.ultimo ? esc(String(p.ultimo).slice(0, 16)) + ' <span class="mu">UTC</span>' : '<span class="mu">Nunca</span>') + "</td>" +
-          '<td class="num">' + (puede ? '<a class="btn sm" target="_blank" rel="noopener" href="/api/admin/reportes/vista-previa/' + p.id + ".pdf?frecuencia=" + (f === "ninguno" ? "semanal" : f) + '" title="Vista previa del PDF que recibiría hoy">👁 Ver</a> ' +
-            '<button class="sm" data-enviar="' + p.id + '" data-f="' + (f === "ninguno" ? "semanal" : f) + '" title="Enviar ahora por correo">✉ Enviar</button>' : '<span class="mu">' + (p.activo ? "Sin proyectos" : "Inactivo") + "</span>") + "</td></tr>"
+          '<td class="num">' + (puede ? '<a class="btn sm" target="_blank" rel="noopener" href="/api/admin/reportes/vista-previa/' + p.id + ".pdf?frecuencia=" + (f === "ninguno" ? "semanal" : f) + '" title="Vista previa del PDF que recibiría hoy">Ver</a> ' +
+            '<button class="sm" data-enviar="' + p.id + '" data-f="' + (f === "ninguno" ? "semanal" : f) + '" title="Enviar ahora por correo">Enviar</button>' : '<span class="mu">' + (p.activo ? "Sin proyectos" : "Inactivo") + "</span>") + "</td></tr>"
       }).join("") + "</tbody>";
     $$("[data-frec]").forEach(function (s) {
       s.onchange = function () {
         api("/api/admin/usuarios/" + s.dataset.frec, { method: "PATCH", json: { frecuencia: s.value } })
-          .then(function () { toast("✅ Frecuencia actualizada: " + FREC[s.value]); cargarReportes() }).catch(function (x) { toast(x.message) });
+          .then(function () { toast("Frecuencia actualizada: " + FREC[s.value]); cargarReportes() }).catch(function (x) { toast(x.message) });
       };
     });
     $$("[data-enviar]").forEach(function (b) {
@@ -831,8 +1115,8 @@ function cargarReportes() {
         if (!confirm("¿Enviar ahora el " + FREC[b.dataset.f].toLowerCase() + " a esta persona?")) return;
         b.disabled = true; b.textContent = "Generando…";
         api("/api/admin/reportes/enviar/" + b.dataset.enviar + "?frecuencia=" + b.dataset.f, { method: "POST" })
-          .then(function (r) { toast((r.estado === "error" ? "❌ " : "✅ ") + (EST_ENVIO[r.estado] || [r.estado])[0] + ": " + r.detalle); cargarReportes() })
-          .catch(function (x) { toast(x.message); b.disabled = false; b.textContent = "✉ Enviar" });
+          .then(function (r) { toast((r.estado === "error" ? "" : "") + (EST_ENVIO[r.estado] || [r.estado])[0] + ": " + r.detalle); cargarReportes() })
+          .catch(function (x) { toast(x.message); b.disabled = false; b.textContent = "Enviar" });
       };
     });
     $("#rep-historial").innerHTML = H.length ? "<thead><tr><th>Cuándo (UTC)</th><th>Persona</th><th>Reporte</th><th>Período</th><th>Estado</th><th>Origen</th><th></th></tr></thead><tbody>" +
@@ -840,7 +1124,7 @@ function cargarReportes() {
         var es = EST_ENVIO[h.estado] || [h.estado, "b-n"];
         return "<tr><td>" + esc(String(h.creado).slice(0, 16)) + "</td><td>" + esc(h.nombre || h.correo) + '<br><span class="mu">' + esc(h.correo) + "</span></td><td>" + esc(FREC[h.frecuencia] || h.frecuencia) +
           "</td><td>" + fmtFecha(h.desde) + (h.desde !== h.hasta ? " – " + fmtFecha(h.hasta) : "") + '</td><td><span class="badge ' + es[1] + '">' + es[0] + "</span>" +
-          (h.error ? '<div class="mu" style="font-size:12px;max-width:340px;color:var(--al)">' + esc(h.error) + "</div>" : "") + "</td><td>" + esc(h.origen) +
+          (h.error ? '<div class="mu" style="font-size:12px;max-width:340px;color:var(--al-t)">' + esc(h.error) + "</div>" : "") + "</td><td>" + esc(h.origen) +
           '</td><td class="num">' + (h.archivo ? '<a class="link" target="_blank" rel="noopener" href="/api/admin/reportes/archivo/' + h.id + '">PDF</a>' : "") + "</td></tr>"
       }).join("") + "</tbody>" : '<tbody><tr><td class="vacio-msg">Aún no se ha enviado ningún reporte.</td></tr></tbody>';
   });
@@ -861,7 +1145,7 @@ $("#rep-prueba").onclick = function () {
   $("#m-ok").onclick = function () {
     var b = this; b.disabled = true; b.textContent = "Enviando…"; $("#m-err").textContent = "";
     api("/api/admin/reportes/probar-correo", { json: { destino: $("#m-dest").value } })
-      .then(function (r) { cerrarModal(); toast("✅ Correo de prueba enviado a " + r.destino + ". Revise la bandeja (y el correo no deseado).") })
+      .then(function (r) { cerrarModal(); toast("Correo de prueba enviado a " + r.destino + ". Revise la bandeja (y el correo no deseado).") })
       .catch(function (x) { $("#m-err").textContent = x.message }).then(function () { b.disabled = false; b.textContent = "Enviar prueba" });
   };
 };
@@ -873,7 +1157,7 @@ $("#rep-prueba").onclick = function () {
 function avisoError(e) {
   if (e && e.message === "sesion") return;
   var a = $("#aviso-error");
-  a.innerHTML = "<h3>⚠️ No se pudieron cargar los datos</h3><p style='margin:0 0 6px'>Detalle: <code>" + esc(e && e.message || String(e)) + "</code></p>" +
+  a.innerHTML = "<h3>No se pudieron cargar los datos</h3><p style='margin:0 0 6px'>Detalle: <code>" + esc(e && e.message || String(e)) + "</code></p>" +
     "<p class='mu' style='margin:0'>Verifique que el servidor esté corriendo (<code>uvicorn api:app --app-dir backend --port 8000</code>) y abra la página desde " +
     "<code>http://localhost:8000/login</code>, no como archivo ni con otro servidor. Si acaba de actualizar el sistema, reinicie uvicorn y recargue con Ctrl+F5.</p>" +
     '<p style="margin:8px 0 0"><button class="sm" onclick="location.reload()">↻ Reintentar</button></p>';
@@ -884,14 +1168,16 @@ function cargar() {
     $("#aviso-error").classList.add("hide");
     S.proyectos = x[0]; S.usuarios = x[1]; pintarResumen(); pintarProyectos(); pintarUsuarios(); pintarContratistas();
     /* Las secciones que se cargan aparte no bloquean el resto: si una falla, se avisa y las demás siguen */
-    [cargarSeguimiento, cargarReportes, cargarAjustes, cargarClima].forEach(function (f) { f().catch(avisoError) });
+    /* Al terminar cada una se repintan las tarjetas del Resumen (Reportes y Clima dependen de esas cargas) */
+    [cargarSeguimiento, cargarReportes, cargarAjustes, cargarClima].forEach(function (f) { f().then(pintarSecciones).catch(avisoError) });
   }).catch(avisoError);
 }
-/* Arranque: usuario actual, catálogos del formulario (provincias, estados, transiciones) y luego todo el panel; al final se activa el menú */
+/* Arranque: usuario actual, catálogos del formulario (provincias, estados, transiciones) y luego todo el panel.
+   Las pestañas ya quedaron activas al cargar el script (abrirPestana), no dependen de los datos. */
 api("/api/yo").then(function (yo) {
   $("#usuario").textContent = yo.nombre || yo.correo; $("#usuario").title = yo.correo;
   return Promise.all([api("/api/admin/usuarios"), api("/api/admin/catalogos")]).then(function (x) { S.yo = x[0].filter(function (u) { return u.correo === yo.correo })[0]; CAT = x[1]; return cargar() });
-}).then(function () { seguirScroll() }).catch(avisoError);
+}).catch(avisoError);
 </script>
 </body>
 </html>

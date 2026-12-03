@@ -2,8 +2,9 @@
 <!--
   Empresa ejecutora (ruta /contratista, solo rol contratista). Una sola página con dos modos:
     sin ?p=   Home: tarjetas de los proyectos asignados con el estado de lo que la empresa ha cargado
-    ?p=ID     Carga de información del proyecto, con scroll por secciones:
-                Obra         datos generales y resumen de lo cargado
+    ?p=ID     Carga de información del proyecto, en PESTAÑAS (se ve una sección a la vez; abre en Resumen).
+            La pestaña activa va en el hash de la URL (#resumen, #cronograma…): recargar o "Atrás" la respetan.
+                Resumen      estado de cada sección (con acceso directo), comparación plan/real y datos de la obra
                 Cronograma   carga de versiones (CSV/Excel), curva S planificada, actividades e historial de versiones
                 Bitácora     entrada diaria (corregible 48 h) y entradas anteriores
                 Costos       presupuesto por partidas (CSV/Excel), registro de costos y anulación con motivo
@@ -21,7 +22,7 @@
 <link rel="stylesheet" href="assets/css/panel.css">
 <style>
 /* ---------- Empresa ejecutora ---------- */
-.saludo{margin:20px 0 14px}.saludo h1{font-size:24px;margin:0}
+.saludo{margin:20px 0 14px}.saludo h1{font-size:32px;margin:0}
 .lista-p{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
 .tp{display:flex;flex-direction:column;gap:10px;color:var(--tx);text-decoration:none;transition:box-shadow .15s,transform .15s}
 .tp:hover{box-shadow:0 6px 20px #0002;transform:translateY(-1px)}
@@ -30,15 +31,30 @@
 .tp .entrar b{color:var(--pr)}
 .datos{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:0}
 .datos dt{color:var(--mu)}.datos dd{margin:0;font-variant-numeric:tabular-nums}
-.pend{color:var(--al);font-weight:600}
-.barra{display:grid;grid-template-columns:1fr 140px 52px;gap:8px;align-items:center;font-size:13px}
+.pend{color:var(--al-t);font-weight:600}
+.barra{display:grid;grid-template-columns:minmax(0,24em) 1fr 52px;gap:10px;align-items:center;font-size:13px}  /* barra JUNTO a su nombre (proximidad) */
+@media(max-width:600px){.barra{grid-template-columns:1fr 46px}.barra .t{grid-column:1/-1;order:3}}
+/* Comparación a la misma fecha: pares de barras sobre una escala común de 0 a 100 % (Cairo, P4) */
+.par{margin:0 0 14px}.par h4{margin:0 0 6px;font-size:14px}.par .barra{grid-template-columns:minmax(0,14em) 1fr 52px}
+.par .dif{font-size:13px;margin:4px 0 0}
+.tira30{display:grid;grid-template-columns:repeat(30,1fr);gap:2px;margin:6px 0 4px}.tira30 i{height:16px;border-radius:2px;background:var(--bd)}
+.tira30 i.ok{background:var(--ok)}.tira30 i.falta{background:#d6454566}.tira30 i.dom{background:transparent;border:1px dashed var(--bd)}
+.accion-hoy{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-left:4px solid var(--al)}
 .barra .t{height:8px;border-radius:99px;background:var(--bd);overflow:hidden}.barra .t i{display:block;height:100%}
 .barra b{text-align:right;font-variant-numeric:tabular-nums}
-.ayuda{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;font-size:13px;margin:8px 0 0}
+.ayuda{background:var(--bg);border:1px solid var(--bd);border-radius:var(--radio);padding:8px 12px;font-size:13px;margin:8px 0 0}
 .entrada{border-top:1px solid var(--bd);padding:10px 0}.entrada:first-child{border-top:0;padding-top:0}
 .entrada p{margin:4px 0}
 .solo-lectura{border-color:#e0a10080;background:#e0a1000d}
 tr.anulado td{color:var(--mu);text-decoration:line-through}tr.anulado td:last-child{text-decoration:none}
+/* Pestañas: se ve una sección a la vez, así que se quita el separador entre secciones apiladas de panel.css */
+#panel .bloque + .bloque{margin-top:0;border-top:0}
+/* Resumen: una tarjeta por sección con su estado y un botón para abrirla */
+.secs{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.sec-c{display:flex;flex-direction:column;gap:6px;border-top:4px solid var(--bd)}
+.sec-c.bien{border-top-color:var(--ok)}.sec-c.mal{border-top-color:var(--al)}
+.sec-c h3{margin:0;font-size:15px}.sec-c .val{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.sec-c .det{font-size:13px;margin:0}.sec-c button{margin-top:auto;align-self:flex-start}
 </style>
 </head>
 <body>
@@ -51,14 +67,15 @@ tr.anulado td{color:var(--mu);text-decoration:line-through}tr.anulado td:last-ch
   <span class="usuario" id="usuario"></span>
   <button class="sm" id="salir">Salir</button>
 </header>
-<div class="subnav hide" role="navigation" aria-label="Secciones"><div class="in">
-  <a href="#obra">Obra</a><a href="#cronograma">Cronograma</a><a href="#bitacora">Bitácora de obra</a><a href="#costos">Costos y presupuesto</a>
+<!-- Pestañas: cada enlace muestra solo su sección (ver abrirPestana en el script) -->
+<div class="subnav hide" role="navigation" aria-label="Secciones"><div class="in" role="tablist">
+  <a href="#resumen" role="tab">Resumen</a><a href="#cronograma" role="tab">Cronograma</a><a href="#bitacora" role="tab">Bitácora de obra</a><a href="#costos" role="tab">Costos y presupuesto</a>
 </div></div>
 
 <main>
   <!-- ===== Modo Home (sin ?p=) ===== -->
   <div id="home" class="hide">
-    <div class="saludo"><h1 id="hola">Hola 👋</h1><p class="mu" id="sub" style="margin:4px 0 0">Cargando sus proyectos…</p></div>
+    <div class="saludo"><h1 id="hola">Hola</h1><p class="mu" id="sub" style="margin:4px 0 0">Cargando sus proyectos…</p></div>
     <div class="kpis" id="h-kpis"></div>
     <div class="tit sec" style="margin:22px 0 10px"><h2 style="margin:0;font-size:20px">Proyectos asignados</h2></div>
     <div class="lista-p" id="h-lista"></div>
@@ -67,10 +84,14 @@ tr.anulado td{color:var(--mu);text-decoration:line-through}tr.anulado td:last-ch
 
   <!-- ===== Modo proyecto (?p=ID) ===== -->
   <div id="panel" class="hide">
-    <section class="bloque" id="obra">
+    <section class="bloque" id="resumen">
       <div class="tit"><div><h2 id="o-nombre"></h2><p class="mu" id="o-meta"></p></div></div>
       <div class="card solo-lectura hide" id="o-lectura"></div>
-      <div class="kpis sec" id="o-kpis"></div>
+      <!-- La tarea de todos los días va primero -->
+      <div class="card sec accion-hoy hide" id="o-hoy"></div>
+      <!-- Estado de cada pestaña, con botón para abrirla (reemplaza la fila de indicadores) -->
+      <div class="secs sec" id="o-secs"></div>
+      <div class="card sec" id="o-comp"></div>
       <div class="grid g2 sec">
         <div class="card"><h3>Datos de la obra</h3><dl class="datos" id="o-datos"></dl></div>
         <div class="card"><h3>¿Para qué se usa esta información?</h3>
@@ -81,7 +102,7 @@ tr.anulado td{color:var(--mu);text-decoration:line-through}tr.anulado td:last-ch
       </div>
     </section>
 
-    <section class="bloque" id="cronograma">
+    <section class="bloque hide" id="cronograma">
       <div class="tit"><div><h2>Cronograma</h2><p class="mu">Actividades con fechas y peso. Cada carga crea una versión nueva; la vigente es la última.</p></div></div>
       <div class="grid g2">
         <form class="card" id="f-crono" novalidate>
@@ -100,8 +121,11 @@ tr.anulado td{color:var(--mu);text-decoration:line-through}tr.anulado td:last-ch
       <details class="sec"><summary style="cursor:pointer;font-weight:600">Historial de versiones <span class="mu" id="c-nver"></span></summary><div class="tabla" style="margin-top:8px"><table id="c-vers"></table></div></details>
     </section>
 
-    <section class="bloque" id="bitacora">
+    <section class="bloque hide" id="bitacora">
       <div class="tit"><div><h2>Bitácora de obra</h2><p class="mu">Una entrada por día. Se puede corregir durante 48 h después de registrarla.</p></div></div>
+      <div class="card sec"><h3 style="margin:0">Últimos 30 días</h3><div class="tira30" id="b-tira"></div>
+        <div class="leg" style="margin:0"><span><i style="background:var(--ok)"></i>Con bitácora</span><span><i style="background:#d6454566"></i>Sin bitácora</span>
+        <span><i style="border:1px dashed var(--bd)"></i>Domingo</span></div></div>
       <div class="grid g2">
         <form class="card" id="f-bit" novalidate>
           <h3 id="b-titulo">Registrar el día</h3>
@@ -127,7 +151,7 @@ tr.anulado td{color:var(--mu);text-decoration:line-through}tr.anulado td:last-ch
       </div>
     </section>
 
-    <section class="bloque" id="costos" style="padding-bottom:40px">
+    <section class="bloque hide" id="costos" style="padding-bottom:40px">
       <div class="tit"><div><h2>Costos y presupuesto</h2><p class="mu">Presupuesto por partidas y costos ejecutados (gastos y estimaciones de pago).</p></div></div>
       <div class="kpis" id="k-kpis"></div>
       <div class="card sec"><h3>Ejecución por partida</h3><div id="k-partidas"></div></div>
@@ -187,7 +211,7 @@ function hace(f) {
 
 /* ---------- HOME ---------- */
 function pintarHome(P, yo) {
-  $("#hola").textContent = "Hola, " + (yo.nombre || yo.correo).replace(/^(Ing\.|Arq\.)\s*/, "").split(" ")[0] + " 👋";
+  $("#hola").textContent = "Hola, " + (yo.nombre || yo.correo).replace(/^(Ing\.|Arq\.)\s*/, "").split(" ")[0];
   $("#sub").textContent = (yo.empresa ? yo.empresa + " · " : "") + (P.length ? "Elija un proyecto para cargar el cronograma, la bitácora y los costos." : "");
   if (!P.length) {
     $("#h-lista").innerHTML = '<div class="card" style="grid-column:1/-1;text-align:center;padding:40px"><h2>Aún no tiene proyectos asignados</h2><p class="mu">La Contraloría le asignará las obras en las que su empresa debe reportar información.</p></div>';
@@ -202,7 +226,8 @@ function pintarHome(P, yo) {
       esc(p.ubicacion) + " · " + esc(p.institucion) + "</div></div><div>" + badgeObra(p.estado_obra) + "</div></div>" +
       '<dl class="datos"><dt>Cronograma</dt><dd>' + (p.cronograma ? esc(p.cronograma) + ' <span class="mu">· ' + pct(p.planificado_hoy) + " planificado a hoy</span>" : falta("Sin cargar")) + "</dd>" +
       "<dt>Última bitácora</dt><dd>" + (p.ultima_bitacora ? fmtFecha(p.ultima_bitacora) + ' <span class="' + (p.dias_sin_bitacora > 1 && p.editable ? "pend" : "mu") + '">(' + hace(p.ultima_bitacora) + ")</span>" : falta("Sin entradas")) + "</dd>" +
-      "<dt>Avance reportado</dt><dd>" + pct(p.avance_reportado) + "</dd>" +
+      "<dt>Avance reportado</dt><dd>" + pct(p.avance_reportado) + (p.avance_reportado != null && p.planificado_al_reporte != null ?
+        ' <span class="mu">· plan a esa fecha ' + pct(p.planificado_al_reporte) + "</span>" : "") + "</dd>" +   /* misma fecha (Cairo, P3) */
       "<dt>Presupuesto ejecutado</dt><dd>" + (p.presupuesto ? pct(p.pct_ejecutado) + ' <span class="mu">de ' + colones(p.presupuesto) + "</span>" : falta("Sin presupuesto")) + "</dd></dl>" +
       '<div class="entrar"><span class="mu">' + esc(p.id) + (p.editable ? "" : " · solo lectura") + "</span><b>" + (p.editable ? "Cargar información →" : "Ver información →") + "</b></div></a>"
   }).join("");
@@ -215,13 +240,95 @@ function pintarObra() {
   $("#o-meta").innerHTML = esc(o.ubicacion) + " · " + esc(o.institucion) + " · " + badgeObra(o.estado);
   if (!o.editable) { $("#o-lectura").innerHTML = "<b>Obra " + esc(o.estado.toLowerCase()) + ":</b> la información queda de solo lectura."; $("#o-lectura").classList.remove("hide") }
   $$("#f-crono button, #f-bit button, #f-costo button, #f-pres button").forEach(function (x) { x.disabled = !o.editable });
-  $("#o-kpis").innerHTML = kpi("Planificado a hoy (cronograma)", pct(S.crono.planificado_hoy)) +
-    kpi("Último avance reportado", b && b.avance_reportado != null ? b.avance_reportado + "%" : "—", "", b ? "Bitácora del " + fmtFecha(b.fecha) : "") +
-    kpi("Presupuesto ejecutado", pct(k.pct_ejecutado)) +
-    kpi("Última bitácora", b ? hace(b.fecha) : "Sin entradas", b && b.fecha === hoyCR() ? "bien" : o.editable ? "mal" : "");
+  /* Acción del día: registrar la bitácora de hoy (si falta) */
+  var hoyHecha = S.bit.some(function (x) { return x.fecha === hoyCR() });
+  $("#o-hoy").classList.toggle("hide", !o.editable || hoyHecha);
+  $("#o-hoy").innerHTML = '<div style="flex:1"><b>Falta la bitácora de hoy.</b> <span class="mu">' + (b ? "La última es del " + fmtFecha(b.fecha) + " (" + hace(b.fecha) + ")." : "Aún no hay entradas.") + "</span></div>" +
+    '<button class="pri" id="ir-bit">Registrar la bitácora de hoy</button>';
+  if ($("#ir-bit")) $("#ir-bit").onclick = function () { formBitacora(null); abrirPestana("bitacora"); $("#b-clima").focus({ preventScroll: true }) };
+  pintarSecciones();
+  pintarComparacion(); pintarCrono();   /* la curva se repinta con los puntos de la bitácora (se cargan en paralelo) */
   var filas = [["Institución", o.institucion], ["Empresa (contrato)", o.contratista], ["N.º de contratación", o.contratacion], ["Monto del contrato", o.monto_crc ? colones(o.monto_crc) : null],
     ["Inicio", o.fecha_inicio ? fmtFecha(o.fecha_inicio) : null], ["Fin previsto", o.fecha_fin ? fmtFecha(o.fecha_fin) : null], ["Dirección", o.direccion], ["Descripción", o.descripcion]];
-  $("#o-datos").innerHTML = filas.map(function (f) { return "<dt>" + f[0] + "</dt><dd>" + (f[1] ? esc(f[1]) : '<span class="mu">—</span>') + "</dd>" }).join("");
+  /* Solo las filas con dato (Cairo, P6); las vacías se nombran en una línea */
+  var vacias = filas.filter(function (f) { return !f[1] }).map(function (f) { return f[0].toLowerCase() });
+  $("#o-datos").innerHTML = filas.filter(function (f) { return f[1] }).map(function (f) { return "<dt>" + f[0] + "</dt><dd>" + esc(f[1]) + "</dd>" }).join("") +
+    (vacias.length ? '<dt></dt><dd class="mu" style="font-size:12.5px">Sin registrar: ' + vacias.join(", ") + ". Los completa la Contraloría.</dd>" : "");
+}
+
+/* Resumen: una tarjeta por pestaña con lo más importante y un botón que la abre.
+   Borde superior verde (al día) o rojo (falta algo que la empresa debe cargar); gris en obras de solo lectura. */
+function pintarSecciones() {
+  var c = S.crono, k = S.costos, B = S.bit, ed = S.obra.editable, hoy = hoyCR(), ult = B[0];
+  var d = new Date(hoy + "T12:00"); d.setDate(d.getDate() - 29);
+  var desde = d.toISOString().slice(0, 10), n30 = B.filter(function (b) { return b.fecha >= desde }).length;
+  var estado = function (ok) { return ok ? "bien" : ed ? "mal" : "" };
+  var tarjeta = function (id, titulo, cls, val, det) {
+    return '<div class="card sec-c ' + cls + '"><h3>' + titulo + '</h3><div class="val">' + val + '</div><p class="det mu">' + det + "</p>" +
+      '<button class="sm" data-ir="' + id + '">Abrir ' + titulo.toLowerCase() + " →</button></div>";
+  };
+  var vig = k.costos.filter(function (x) { return x.estado !== "Anulado" }).length;
+  $("#o-secs").innerHTML =
+    tarjeta("cronograma", "Cronograma", estado(c.vigente),
+      c.vigente ? pct(c.planificado_hoy) + ' <span class="mu" style="font-size:13px;font-weight:400">planificado a hoy</span>' : '<span class="pend">Sin cargar</span>',
+      c.vigente ? "Versión " + esc(c.vigente.version) + " · " + c.actividades.length + " actividades · " + c.versiones.length + " versión(es)" : "Cargue el cronograma en CSV o Excel.") +
+    tarjeta("bitacora", "Bitácora", estado(ult && ult.fecha === hoy),
+      ult ? hace(ult.fecha).replace(/^./, function (x) { return x.toUpperCase() }) : '<span class="pend">Sin entradas</span>',
+      (ult ? "Última entrada: " + fmtFecha(ult.fecha) + " · " : "") + n30 + " día(s) registrados en los últimos 30") +
+    tarjeta("costos", "Costos", estado(k.presupuesto && !(k.saldo < 0)),
+      k.presupuesto ? pct(k.pct_ejecutado) + ' <span class="mu" style="font-size:13px;font-weight:400">ejecutado</span>' : '<span class="pend">Sin presupuesto</span>',
+      k.presupuesto ? colones(k.ejecutado) + " de " + colones(k.presupuesto) + " · " + vig + " costo(s) registrados" + (k.saldo < 0 ? ' · <span class="pend">saldo negativo</span>' : "") : "Cargue el presupuesto por partidas para registrar costos.");
+  $$("[data-ir]").forEach(function (x) { x.onclick = function () { abrirPestana(x.dataset.ir) } });
+}
+
+/* ---------- PESTAÑAS ---------- */
+/* Muestra solo la sección pedida y marca su pestaña. El id va al hash de la URL para que recargar o "Atrás" la respeten.
+   Un hash desconocido (o vacío) abre el Resumen. */
+var PESTANAS = ["resumen", "cronograma", "bitacora", "costos"];
+function abrirPestana(id, desdeHistorial) {
+  if (PESTANAS.indexOf(id) < 0) id = "resumen";
+  PESTANAS.forEach(function (p) { $("#" + p).classList.toggle("hide", p !== id) });
+  $$(".subnav a").forEach(function (a) {
+    var on = a.getAttribute("href") === "#" + id;
+    a.classList.toggle("on", on); a.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  if (!desdeHistorial && location.hash !== "#" + id) history.pushState(null, "", "#" + id);
+  scrollTo(0, 0);
+}
+$$(".subnav a").forEach(function (a) { a.onclick = function (e) { e.preventDefault(); abrirPestana(a.getAttribute("href").slice(1)) } });
+addEventListener("popstate", function () { if (S.pid) abrirPestana(location.hash.slice(1), true) });
+
+/* % planificado a una fecha (AAAA-MM-DD), interpolando la curva del cronograma (S.crono.curva: [{f, v}]). null sin cronograma. */
+function planAl(f) {
+  var c = S.crono.curva; if (!c.length || !f) return null;
+  if (f <= c[0].f) return c[0].f === f ? c[0].v : 0;
+  if (f >= c[c.length - 1].f) return c[c.length - 1].v;
+  for (var i = 1; i < c.length; i++) if (c[i].f >= f) {
+    var a = c[i - 1], b = c[i], t = (new Date(f + "T12:00") - new Date(a.f + "T12:00")) / Math.max(new Date(b.f + "T12:00") - new Date(a.f + "T12:00"), 1);
+    return Math.round((a.v + t * (b.v - a.v)) * 10) / 10;
+  }
+}
+/* C1: comparaciones a la MISMA fecha. Antes se ponía "planificado a hoy" junto al "último avance reportado" (de otra
+   fecha): con la bitácora atrasada, la empresa parecía atrasada aunque iba adelantada respecto a su plan. */
+function pintarComparacion() {
+  var b = S.bit.filter(function (x) { return x.avance_reportado != null })[0], k = S.costos;
+  var vig = k.costos.filter(function (c) { return c.estado !== "Anulado" }), fc = vig.length ? vig.map(function (c) { return c.fecha }).sort().pop() : null;
+  var fila = function (t, v, color) { return '<div class="barra"><span>' + t + '</span><span class="t"><i style="width:' + Math.min(100, v || 0) + "%;background:" + color + '"></i></span><b>' + pct(v) + "</b></div>" };
+  var dif = function (real, plan, palabras) {
+    if (real == null || plan == null) return "";
+    var d = Math.round((real - plan) * 10) / 10;
+    return '<p class="dif">' + (Math.abs(d) < 1 ? "En línea con el cronograma." : (d > 0 ? palabras[0] : palabras[1]) + " " + Math.abs(d) + " pts " + (d > 0 ? "por encima" : "por debajo") + " de lo planificado a esa fecha.") + "</p>";
+  };
+  var out = [];
+  if (b) out.push('<div class="par"><h4>Avance físico al ' + fmtFecha(b.fecha) + ' <span class="mu" style="font-weight:400">(último reportado en la bitácora)</span></h4>' +
+    fila("Planificado (cronograma)", planAl(b.fecha), "var(--mu)") + fila("Reportado por la empresa", b.avance_reportado, "var(--pr)") +
+    dif(b.avance_reportado, planAl(b.fecha), ["Avance", "Avance"]) + "</div>");
+  if (fc && k.presupuesto) out.push('<div class="par"><h4>Gasto al ' + fmtFecha(fc) + ' <span class="mu" style="font-weight:400">(último costo registrado)</span></h4>' +
+    fila("Planificado (cronograma)", planAl(fc), "var(--mu)") + fila("Presupuesto ejecutado", k.pct_ejecutado, "var(--wa)") +
+    dif(k.pct_ejecutado, planAl(fc), ["Gasto", "Gasto"]) + "</div>");
+  $("#o-comp").innerHTML = out.length ? "<h3>Plan frente a lo registrado, a la misma fecha</h3>" + out.join("") +
+    '<p class="mu" style="margin:0;font-size:12.5px">Cada comparación usa lo planificado en su cronograma vigente a la fecha del último dato. La Contraloría hace la misma comparación.</p>'
+    : '<p class="vacio-msg">Cuando registre avance en la bitácora o costos, aquí verá cómo van frente a su cronograma.</p>';
 }
 
 /* ---------- CRONOGRAMA ---------- */
@@ -231,11 +338,15 @@ function curvaS(c) {
   var X = function (f) { return 40 + 420 * (new Date(f + "T12:00").getTime() - t0) / Math.max(t1 - t0, 1) }, Y = function (v) { return 180 - 1.6 * v };
   var pts = c.map(function (r) { return X(r.f).toFixed(1) + "," + Y(r.v).toFixed(1) }).join(" "), hoy = hoyCR();
   var marca = hoy >= c[0].f && hoy <= c[n - 1].f ? '<line x1="' + X(hoy) + '" y1="20" x2="' + X(hoy) + '" y2="180" stroke="var(--al)" stroke-dasharray="4 3"/><text x="' + (X(hoy) + 4) + '" y="32" font-size="11" fill="var(--al)">hoy</text>' : "";
-  return '<svg class="chart" viewBox="0 0 480 220" role="img" aria-label="Curva de avance planificado del cronograma">' +
+  /* C2: avance reportado en la bitácora (puntos) sobre la curva planificada */
+  var rep = (S.bit || []).filter(function (b) { return b.avance_reportado != null && b.fecha >= c[0].f && b.fecha <= c[n - 1].f })
+    .map(function (b) { return '<circle cx="' + X(b.fecha).toFixed(1) + '" cy="' + Y(b.avance_reportado).toFixed(1) + '" r="3" fill="var(--wa)"><title>' + fmtFecha(b.fecha) + ": " + b.avance_reportado + "% reportado</title></circle>" }).join("");
+  return '<svg class="chart" viewBox="0 0 480 220" role="img" aria-label="Curva de avance planificado del cronograma y avance reportado">' +
     '<g stroke="var(--bd)"><line x1="40" y1="20" x2="40" y2="180"/><line x1="40" y1="180" x2="470" y2="180"/><line x1="40" y1="100" x2="470" y2="100" stroke-dasharray="3 4"/></g>' +
     '<g font-size="10" fill="var(--mu)" font-family="sans-serif"><text x="8" y="24">100%</text><text x="14" y="104">50%</text><text x="22" y="184">0%</text>' +
     '<text x="40" y="200">' + fmtFecha(c[0].f) + '</text><text x="400" y="200">' + fmtFecha(c[n - 1].f) + "</text></g>" +
-    '<polyline fill="none" stroke="var(--pr)" stroke-width="3" points="' + pts + '"/>' + marca + "</svg>";
+    '<polyline fill="none" stroke="var(--pr)" stroke-width="3" points="' + pts + '"/>' + rep + marca + "</svg>" +
+    '<div class="leg" style="margin-top:4px"><span><i style="background:var(--pr)"></i>Planificado</span><span><i style="background:var(--wa);border-radius:50%"></i>Avance reportado en la bitácora</span></div>';
 }
 function pintarCrono() {
   var c = S.crono;
@@ -257,7 +368,7 @@ $("#f-crono").onsubmit = function (e) {
   var f = $("#c-archivo").files[0]; if (!f) { $("#c-err").textContent = "Seleccione el archivo del cronograma"; return }
   var fd = new FormData(); fd.append("archivo", f); fd.append("version", $("#c-version").value); fd.append("notas", $("#c-notas").value);
   api(C("/cronograma"), { method: "POST", body: fd }).then(function (r) {
-    toast("✅ Cronograma " + r.version + " cargado: " + r.actividades + " actividades" + (r.pesos_normalizados ? " (pesos ajustados a 100 %)" : ""));
+    toast("Cronograma " + r.version + " cargado: " + r.actividades + " actividades" + (r.pesos_normalizados ? " (pesos ajustados a 100 %)" : ""));
     $("#f-crono").reset(); return recargar();
   }).catch(function (x) { $("#c-err").textContent = x.message });
 };
@@ -277,13 +388,18 @@ function formBitacora(b) {
 }
 $("#b-cancelar").onclick = function () { formBitacora(null) };
 function pintarBitacora() {
-  var B = S.bit;
+  var B = S.bit, hay = {}; B.forEach(function (b) { hay[b.fecha] = 1 });
+  var dias = []; for (var i = 29; i >= 0; i--) { var d = new Date(hoyCR() + "T12:00"); d.setDate(d.getDate() - i); dias.push(d.toISOString().slice(0, 10)) }
+  $("#b-tira").innerHTML = dias.map(function (f) {
+    var dom = new Date(f + "T12:00").getDay() === 0;
+    return '<i class="' + (hay[f] ? "ok" : dom ? "dom" : "falta") + '" title="' + diaSemana(f) + " " + fmtFecha(f) + (hay[f] ? ": con bitácora" : dom ? ": domingo" : ": sin bitácora") + '"></i>';
+  }).join("");
   $("#b-n").textContent = "(" + B.length + ")";
   $("#b-lista").innerHTML = B.length ? B.map(function (b) {
     return '<div class="entrada"><div class="fila" style="justify-content:space-between"><b>' + diaSemana(b.fecha) + " " + fmtFecha(b.fecha) + "</b>" +
-      (b.editable && S.obra.editable ? '<button class="sm" data-corregir="' + esc(b.fecha) + '">✏️ Corregir</button>' : "") + "</div>" +
-      '<div class="chips" style="margin:4px 0"><span class="badge ' + (b.clima.indexOf("fuerte") >= 0 ? "b-b" : "b-n") + '">' + esc(b.clima) + '</span><span class="badge b-n">👷 ' + b.personal + "</span>" +
-      '<span class="badge ' + (b.maquinaria_operando ? "b-g" : "b-n") + '">🚜 ' + (b.maquinaria_operando ? "Operando" : "Sin operar") + "</span>" +
+      (b.editable && S.obra.editable ? '<button class="sm" data-corregir="' + esc(b.fecha) + '">Corregir</button>' : "") + "</div>" +
+      '<div class="chips" style="margin:4px 0"><span class="badge ' + (b.clima.indexOf("fuerte") >= 0 ? "b-b" : "b-n") + '">' + esc(b.clima) + '</span><span class="badge b-n">' + b.personal + " personas</span>" +
+      '<span class="badge ' + (b.maquinaria_operando ? "b-g" : "b-n") + '">Maquinaria: ' + (b.maquinaria_operando ? "Operando" : "Sin operar") + "</span>" +
       (b.avance_reportado != null ? '<span class="badge b-b">Avance ' + b.avance_reportado + "%</span>" : "") + "</div>" +
       "<p>" + esc(b.actividades) + "</p>" + (b.maquinaria ? '<p class="mu">Equipo: ' + esc(b.maquinaria) + "</p>" : "") +
       (b.incidentes ? '<p class="mu">Incidentes: ' + esc(b.incidentes) + "</p>" : "") +
@@ -301,7 +417,7 @@ $("#f-bit").onsubmit = function (e) {
     maquinaria: $("#b-maq").value, maquinaria_operando: $("#b-operando").checked, actividades: $("#b-act").value,
     avance_reportado: $("#b-avance").value, incidentes: $("#b-inc").value };
   api(C("/bitacora"), { json: datos }).then(function (r) {
-    toast(r.corregida ? "✅ Entrada corregida (el cambio queda registrado)" : "✅ Entrada del " + fmtFecha(datos.fecha) + " guardada");
+    toast(r.corregida ? "Entrada corregida (el cambio queda registrado)" : "Entrada del " + fmtFecha(datos.fecha) + " guardada");
     formBitacora(null); return recargar();
   }).catch(function (x) { $("#b-err").textContent = x.message });
 };
@@ -343,14 +459,14 @@ $("#f-costo").onsubmit = function (e) {
   e.preventDefault();
   var datos = { fecha: $("#k-fecha").value, partida: $("#k-partida").value, tipo: $("#k-tipo").value, monto: $("#k-monto").value, documento: $("#k-doc").value, descripcion: $("#k-desc").value };
   api(C("/costos"), { json: datos }).then(function () {
-    toast("✅ Costo registrado"); ["#k-monto", "#k-doc", "#k-desc"].forEach(function (s) { $(s).value = "" }); $("#k-err").textContent = ""; return recargar();
+    toast("Costo registrado"); ["#k-monto", "#k-doc", "#k-desc"].forEach(function (s) { $(s).value = "" }); $("#k-err").textContent = ""; return recargar();
   }).catch(function (x) { $("#k-err").textContent = x.message });
 };
 $("#f-pres").onsubmit = function (e) {
   e.preventDefault(); $("#p-err").textContent = "";
   var f = $("#p-archivo").files[0]; if (!f) { $("#p-err").textContent = "Seleccione el archivo del presupuesto"; return }
   var fd = new FormData(); fd.append("archivo", f);
-  api(C("/presupuesto"), { method: "POST", body: fd }).then(function (r) { toast("✅ Presupuesto cargado: " + r.partidas + " partidas, total " + colones(r.total)); $("#f-pres").reset(); return recargar() })
+  api(C("/presupuesto"), { method: "POST", body: fd }).then(function (r) { toast("Presupuesto cargado: " + r.partidas + " partidas, total " + colones(r.total)); $("#f-pres").reset(); return recargar() })
     .catch(function (x) { $("#p-err").textContent = x.message });
 };
 
@@ -378,7 +494,7 @@ api("/api/yo").then(function (yo) {
     $("#k-tipo").innerHTML = opciones(S.cat.tipos_costo, S.cat.tipos_costo[0]); $("#k-fecha").value = hoyCR(); $("#k-fecha").max = hoyCR();
     formBitacora(null);
     return recargar();
-  }).then(function () { seguirScroll() });
+  }).then(function () { abrirPestana(location.hash.slice(1), true) });   /* abre en Resumen salvo que la URL traiga otra pestaña */
 }).catch(function (e) { if (e.message !== "sesion") toast("Error al cargar: " + e.message) });
 </script>
 </body>

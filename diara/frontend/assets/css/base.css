@@ -1,15 +1,23 @@
 /* Estilos compartidos por todas las páginas de dIAra
    Se carga primero en todas las páginas; luego cada una agrega landing.css (sitio público) o panel.css (paneles).
-   Sin frameworks: CSS propio, con variables (custom properties) para los colores. */
+   Sin frameworks: CSS propio, con variables (custom properties) para los colores.
+   Lenguaje visual común (rediseño nov. 2026, el mismo de la landing): institucional con toques editoriales.
+     - Títulos (h1, h2) en serifa (--serif, fuentes del sistema); el resto en sans-serif.
+     - Esquinas casi rectas (--radio, 4 px) en tarjetas, botones y campos; las etiquetas de estado siguen redondeadas.
+     - Un solo color de acento (--pr), sin emojis decorativos: si un ícono lleva información, va como texto o un punto
+       de color (.pto). Así el sitio público y los paneles de la CGR se ven como un mismo sistema. */
 
 /* ---------- Colores (tokens) ----------
    --bg fondo · --card tarjetas · --tx texto · --mu texto secundario · --bd bordes · --pr color principal
    --prt principal tenue · --ok verde · --al rojo (alerta) · --cl azul (lluvia) · --wa ámbar · --btx texto sobre --pr
    Modo oscuro: se aplica según la preferencia del sistema, salvo que la página fuerce data-theme="light" o "dark". */
-:root{--bg:#f4f6f8;--card:#fff;--tx:#14202b;--mu:#5b6b7a;--bd:#dde3e9;--pr:#0b5cab;--prt:#e6f0fa;--ok:#2e9e5b;--al:#d64545;--cl:#2f7fd1;--wa:#e0a100;--btx:#fff;
+:root{--serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;--radio:4px;--bg:#f4f6f8;--card:#fff;--tx:#14202b;--mu:#5b6b7a;--bd:#dde3e9;--pr:#0b5cab;--prt:#e6f0fa;--ok:#2e9e5b;--al:#d64545;--cl:#2f7fd1;--wa:#e0a100;--btx:#fff;
+  /* Texto en colores del semáforo (contraste WCAG >= 4,5, revisado con la fórmula de WhoCanUse): los rellenos usan
+     --al/--wa/--ok/--cl; el texto chico, estos tonos más oscuros del mismo matiz */
+  --al-t:#bc2929;--wa-t:#8a6300;--ok-t:#227543;--cl-t:#2566a9;
   box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f161d;--card:#18222c;--tx:#e8eef3;--mu:#93a4b3;--bd:#2a3744;--pr:#5aa3ea;--prt:#1b2d41;--btx:#071522}}
-:root[data-theme="dark"]{--bg:#0f161d;--card:#18222c;--tx:#e8eef3;--mu:#93a4b3;--bd:#2a3744;--pr:#5aa3ea;--prt:#1b2d41;--btx:#071522}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f161d;--card:#18222c;--tx:#e8eef3;--mu:#93a4b3;--bd:#2a3744;--pr:#5aa3ea;--prt:#1b2d41;--btx:#071522;--al-t:#e17777;--wa-t:#e0a100;--ok-t:#34b468;--cl-t:#64a0dd;}}
+:root[data-theme="dark"]{--bg:#0f161d;--card:#18222c;--tx:#e8eef3;--mu:#93a4b3;--bd:#2a3744;--pr:#5aa3ea;--prt:#1b2d41;--btx:#071522;--al-t:#e17777;--wa-t:#e0a100;--ok-t:#34b468;--cl-t:#64a0dd;}
 
 /* ---------- Base ---------- */
 html{scroll-padding-top:calc(70px + env(safe-area-inset-top,0px));scroll-behavior:smooth} /* los anclas (#seccion) no quedan bajo el encabezado fijo */
@@ -23,24 +31,26 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--card);border-bottom:1px solid var(--bd);display:flex;gap:12px;align-items:center;padding:10px 16px;flex-wrap:wrap}
 .logo{font-weight:800;font-size:20px;color:var(--pr);text-decoration:none}.logo span{color:var(--tx)}
 .grow{flex:1} /* separador flexible: empuja lo siguiente a la derecha */
-nav{display:flex;gap:4px;background:var(--bg);padding:3px;border-radius:12px;border:1px solid var(--bd);overflow-x:auto;max-width:100%}
-nav a{color:var(--tx);text-decoration:none;padding:7px 12px;border-radius:9px;white-space:nowrap}nav a:hover{background:var(--prt)}
-nav a.on{background:var(--pr);color:var(--btx)}
+/* Navegación de texto: la opción activa se subraya con el color principal (como el menú de secciones de los paneles) */
+nav{display:flex;gap:2px;overflow-x:auto;max-width:100%}
+nav a{color:var(--mu);text-decoration:none;padding:7px 10px;white-space:nowrap;border-bottom:2px solid transparent}nav a:hover{color:var(--tx)}
+nav a.on{color:var(--pr);border-bottom-color:var(--pr);font-weight:600}
 
 /* ---------- Estructura y utilidades ---------- */
 main{max-width:1200px;margin:0 auto;padding:16px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px}
-h1{margin:0 0 8px}h2{margin:0 0 8px;font-size:17px}h3{margin:0 0 6px;font-size:15px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:var(--radio);padding:16px}
+h1{margin:0 0 8px}h2{margin:0 0 8px;font-size:18px}h3{margin:0 0 6px;font-size:15px}
+h1,h2{font-family:var(--serif);font-weight:600;letter-spacing:-.005em}   /* títulos editoriales; h3 y el texto de la interfaz en sans */
 .mu{color:var(--mu);font-size:13px}   /* texto secundario */
-.sec{margin-top:16px}.sec>h2{font-size:20px;margin:0 0 4px}
+.sec{margin-top:16px}.sec>h2{font-size:24px;margin:0 0 4px}
 .hide{display:none!important}           /* JS oculta/muestra elementos con esta clase */
 .chip{background:var(--prt);color:var(--pr);padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600;display:inline-block}
 
 /* ---------- Formularios y botones ---------- */
-input,select,textarea{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;width:100%}
+input,select,textarea{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:var(--radio);padding:9px 12px;width:100%}
 textarea{resize:vertical;min-height:84px}
 label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
-button,.btn{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:9px 14px;text-decoration:none;display:inline-block}
+button,.btn{font:inherit;cursor:pointer;border-radius:var(--radio);border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:9px 14px;text-decoration:none;display:inline-block}
 button:disabled{opacity:.5;cursor:not-allowed}
 .pri{background:var(--pr);color:var(--btx);border-color:var(--pr);font-weight:600} /* botón principal */
 .sm{padding:5px 10px;font-size:13px}                                                  /* botón pequeño */
@@ -48,16 +58,28 @@ button:disabled{opacity:.5;cursor:not-allowed}
 /* ---------- Etiquetas de estado (badges) ----------
    b-r rojo (alerta/atraso) · b-o ámbar (revisar) · b-g verde (bien) · b-b azul (lluvia/info) · b-n neutro */
 .badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
-.b-r{background:#d6454530;color:var(--al)}.b-o{background:#e0a10030;color:var(--wa)}.b-g{background:#2e9e5b30;color:var(--ok)}
-.b-b{background:#2f7fd130;color:var(--cl)}.b-n{background:var(--bg);color:var(--mu);border:1px solid var(--bd)}
+.b-r{background:#d6454530;color:var(--al-t)}.b-o{background:#e0a10030;color:var(--wa-t)}.b-g{background:#2e9e5b30;color:var(--ok-t)}
+.b-b{background:#2f7fd130;color:var(--cl-t)}.b-n{background:var(--bg);color:var(--mu);border:1px solid var(--bd)}
 
 /* ---------- Gráficos SVG y leyendas (common.js: graficoAvance) ---------- */
 .chart{width:100%;height:auto;display:block;max-height:340px}
+/* Gráficos de avance (common.js: marcoPct): texto en colores de texto, guías finas y tenues, líneas de 2 px */
+.graf-pct text{font:11px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:var(--mu)}
+.graf-pct .et-fin{fill:var(--tx);font-weight:600}
+.graf-pct .guia{stroke:var(--bd);stroke-width:1}
+.graf-pct .serie{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.graf-pct .fin,.graf-pct .punto{stroke:var(--card);stroke-width:2}
+svg .dia-hit:hover{fill:var(--tx);fill-opacity:.05}
+/* Leyenda de líneas: un trazo corto (sólido o a guiones) en vez de un cuadrado */
+.leg i.ln{width:16px;height:0;border-radius:0;border-top:2.5px solid;vertical-align:3px;background:none}.leg i.ln.guion{border-top-style:dashed}
+.leg i.pt{width:9px;height:9px;border-radius:50%}
+/* Tooltip de los gráficos (common.js): inverso al fondo, aparece al instante junto al puntero */
+.tip-graf{position:fixed;z-index:80;pointer-events:none;max-width:300px;background:var(--tx);color:var(--card);font-size:12.5px;line-height:1.4;padding:6px 9px;border-radius:4px;box-shadow:0 3px 10px #0003;white-space:pre-line}
 .leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:8px;color:var(--mu)}.leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 
 /* ---------- Ventana emergente y aviso flotante (toast) ---------- */
 .modal{position:fixed;inset:0;background:#0008;z-index:40;display:none;align-items:center;justify-content:center;padding:16px}
 .modal.on{display:flex}.modal>.card{max-width:640px;width:100%;max-height:90vh;overflow:auto}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:90vw}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:var(--radio);opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:90vw}
 .toast.on{opacity:1}
 footer{text-align:center;color:var(--mu);font-size:12px;padding:24px 16px}

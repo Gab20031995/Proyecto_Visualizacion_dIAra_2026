@@ -12,6 +12,7 @@ OBSERVA en la cámara (data/obras/<id>/diario.csv, vía metrics.load) y con el c
     C-03  la bitácora declara maquinaria operando o más personal del que vio la IA
     C-04  la bitácora atribuye el paro a lluvia fuerte, pero el clima registrado fue apto
     C-05  días con actividad en cámara sin entrada de bitácora                  (umbral dias_sin_bitacora, últimos 7)
+    C-06  % del presupuesto ejecutado > avance PLANIFICADO en el cronograma      (umbral financiero_vs_plan_pts)
 Las alertas C-xx se suman a las A-xx en metrics.resumen_obra(): aparecen en el panel, las tarjetas, el seguimiento
 y el PDF. Como toda alerta, indican necesidad de revisión, no prueban un incumplimiento. Umbrales en config.UMBRALES.
 
@@ -303,6 +304,8 @@ def resumen(p):
                 editable=editable(p), fecha_inicio=p.get("fecha_inicio"), fecha_fin=p.get("fecha_fin"),
                 cronograma=cr["vigente"]["version"] if cr["vigente"] else None, planificado_hoy=cr["planificado_hoy"],
                 ultima_bitacora=ult[0]["fecha"] if ult else None, avance_reportado=ult[0]["avance_reportado"] if ult else None,
+                # lo planificado a la fecha de ese reporte: comparar el avance reportado con "planificado a hoy" mezcla fechas
+                planificado_al_reporte=planificado(cr["actividades"], date.fromisoformat(ult[0]["fecha"])) if ult and cr["actividades"] else None,
                 dias_sin_bitacora=(hoy() - date.fromisoformat(ult[0]["fecha"])).days if ult else None,
                 pct_ejecutado=co["pct_ejecutado"], presupuesto=co["presupuesto"])
 
@@ -322,6 +325,11 @@ def cruce(p, d=None):
                cronograma=cr["vigente"]["version"] if cr["vigente"] else None, planificado_contratista=None,
                reportado=None, reportado_fecha=None, observado=None, corte=None, pct_financiero=co["pct_ejecutado"],
                dias=[], dias_contradiccion=0, dias_clima=0, dias_sin_bitacora=None, alertas=[])
+    # Gasto frente al plan a la fecha del último costo (C-06 y Seguimiento): no depende de la cámara
+    vig = [c for c in co["costos"] if c["estado"] == "Vigente"]
+    if vig and cr["actividades"]:
+        out["financiero_fecha"] = max(c["fecha"] for c in vig)
+        out["planificado_al_gasto"] = planificado(cr["actividades"], date.fromisoformat(out["financiero_fecha"]))
     if d is None and p["datos"]:
         from src import metrics  # import local: metrics importa este módulo
         d = metrics.load(pid)
@@ -331,6 +339,11 @@ def cruce(p, d=None):
     corte = reg.fecha.max().date(); obs = _o(reg.iloc[-1].avance_observado)
     out.update(corte=corte.isoformat(), observado=obs)
     if cr["actividades"]: out["planificado_contratista"] = planificado(cr["actividades"], corte)
+    # Comparaciones en la MISMA fecha (los costos siguen llegando aunque la cámara se haya detenido):
+    #   C-02: gasto hasta el corte de la cámara frente al avance observado en ese corte
+    #   C-06: gasto total frente a lo planificado a la fecha del último costo
+    if co["presupuesto"]:
+        out["pct_financiero_corte"] = round(100 * sum(c["monto"] for c in vig if c["fecha"] <= corte.isoformat()) / co["presupuesto"], 1)
     rep = [b for b in bit if b["avance_reportado"] is not None and b["fecha"] <= corte.isoformat()]
     if rep: out.update(reportado=rep[-1]["avance_reportado"], reportado_fecha=rep[-1]["fecha"])
     # Día a día: solo los días con bitácora Y registro de cámara
@@ -375,9 +388,10 @@ def _alertas(x, contra, clima_mal, sin):
         out.append(dict(codigo="C-01", gravedad="ALTA" if dif >= 2 * U["reportado_vs_ia_pts"] else "MEDIA", periodo=corte, clave="vigente",
             descripcion=f"La empresa reporta {x['reportado']}% de avance; la IA observa {x['observado']}% ({dif} pts menos).",
             regla=f"Avance reportado - observado > {U['reportado_vs_ia_pts']} pts"))
-    if x["pct_financiero"] is not None and x["observado"] is not None and x["pct_financiero"] - x["observado"] > U["financiero_vs_fisico_pts"]:
+    fin2 = x.get("pct_financiero_corte", x["pct_financiero"])
+    if fin2 is not None and x["observado"] is not None and fin2 - x["observado"] > U["financiero_vs_fisico_pts"]:
         out.append(dict(codigo="C-02", gravedad="ALTA", periodo=corte, clave="vigente",
-            descripcion=f"Se ha ejecutado el {x['pct_financiero']}% del presupuesto con {x['observado']}% de avance físico observado.",
+            descripcion=f"Al {date.fromisoformat(x['corte']):%d/%m/%Y} se había ejecutado el {fin2}% del presupuesto con {x['observado']}% de avance físico observado.",
             regla=f"% financiero - % físico > {U['financiero_vs_fisico_pts']} pts"))
     if contra:
         out.append(dict(codigo="C-03", gravedad="ALTA" if len(contra) >= 3 else "MEDIA", periodo=_rango(contra), clave=contra[0],
@@ -391,4 +405,15 @@ def _alertas(x, contra, clima_mal, sin):
         out.append(dict(codigo="C-05", gravedad="MEDIA", periodo=_rango(sin), clave="vigente",
             descripcion=f"{len(sin)} de los últimos 7 días con actividad en cámara no tienen entrada de bitácora.",
             regla=f">= {U['dias_sin_bitacora']} días sin bitácora en los últimos 7 con registro"))
+    # C-06: se pagó mucho más de lo que el cronograma de la propia empresa preveía a la fecha. No depende de la IA:
+    # sirve justo cuando el avance físico no se mide (C-02 no aplica) y es la señal financiera más fuerte disponible.
+    # Ambos valores a la fecha del último costo (financiero_fecha); sin esa fecha (pruebas unitarias), al corte
+    fin, plan = x["pct_financiero"], x.get("planificado_al_gasto", x.get("planificado_contratista"))
+    f6 = x.get("financiero_fecha") or x["corte"]
+    if fin is not None and plan is not None and fin - plan > U["financiero_vs_plan_pts"]:
+        dif = round(fin - plan, 1)
+        out.append(dict(codigo="C-06", gravedad="ALTA" if dif >= 2 * U["financiero_vs_plan_pts"] else "MEDIA", periodo=f"Al {date.fromisoformat(f6):%d/%m/%Y}", clave="vigente",
+            descripcion=f"Al {date.fromisoformat(f6):%d/%m/%Y} se había ejecutado el {fin}% del presupuesto y el cronograma de la empresa preveía "
+                        f"{plan}% de avance a esa fecha ({dif} pts de diferencia). Pedir a la empresa el respaldo de los pagos.",
+            regla=f"% financiero - % planificado (cronograma) > {U['financiero_vs_plan_pts']} pts"))
     return out

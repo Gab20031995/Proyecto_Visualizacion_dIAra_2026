@@ -37,15 +37,15 @@ también `$env:SECRET_KEY`; si no, las sesiones se cierran cada vez que se reini
       login.html            Acceso (redirige a /admin o /auditor según el rol)
       admin.html            Administración (Home del admin): resumen, seguimiento, proyectos, auditores, reportes, clima
       auditor.html          Home del auditor: resumen y tarjetas de sus proyectos asignados
-      proyecto.html         Panel de un proyecto: una página con scroll por secciones (Resumen, Imágenes,
-                            Observaciones, Empresa ejecutora, Clima, Calendario, Registros, Aportes ciudadanos)
+      proyecto.html         Panel de un proyecto: Resumen abierto y secciones plegables (Imágenes, Cámara,
+                            Empresa ejecutora, Contratación, Clima, Calendario y observaciones, Registros)
       contratista.html      Empresa ejecutora: Home de sus proyectos y carga de cronograma, bitácora y costos
       assets/css/           base.css (todo el sitio), landing.css, panel.css (admin y auditor)
       assets/js/            common.js (todo el sitio), landing.js, login.js, panel.js (admin y auditor)
     backend/
       api.py                App FastAPI: páginas (/, /login, /auditor, /proyecto, /admin) y routers
       routes/sesion.py      /api/login, /api/logout, /api/yo y permisos (usuario, admin, proyecto asignado)
-      routes/publico.py     /api/resumen, /api/aportes, /suscripciones, /aportes, /uploads/*
+      routes/publico.py     /api/resumen, /api/galeria, /api/timelapse, /suscripciones
       routes/auditor.py     /api/mis-proyectos, /api/auditor/{proyecto}/... y /camara/{proyecto}/* (proyecto asignado)
       routes/admin.py       /api/admin/...  (solo administrador: proyectos, estados, auditores, seguimiento, reportes, clima)
       routes/camaras.py     /api/camaras/{proyecto}/...  (API de imágenes, token por proyecto)
@@ -58,6 +58,7 @@ también `$env:SECRET_KEY`; si no, las sesiones se cierran cada vez que se reini
       src/proyectos.py      Catálogo de obras (tabla), estados y transiciones, validación de ubicación y token de cámara
       src/seguimiento.py    Tabla comparativa de obras para Administración → Seguimiento (y su CSV)
       src/contratista.py    Cronograma, bitácora y costos de la empresa ejecutora y su cruce con la IA (alertas C-01..C-05)
+      src/contratacion.py   Datos oficiales del procedimiento de contratación (E-PROERI, SICOP...) y alertas K-01..K-05
       src/imagenes.py       Imágenes de cámara (recibidas por API + sintéticas)
       src/clima/            google.py, openmeteo.py, meteoblue.py, meteosource.py (proveedores),
                             comun.py (HTTP), __init__.py (guardado y registro consolidado)
@@ -76,7 +77,7 @@ también `$env:SECRET_KEY`; si no, las sesiones se cierran cada vez que se reini
     data/
       proyectos.csv         Carga inicial de la tabla proyectos (solo la primera vez)
       obras/<id>/           diario.csv y camara/ de cada obra (una obra sin carpeta = "sin datos")
-      uploads/              Fotos de aportes ciudadanos
+      uploads/              Fotos de aportes ciudadanos (en desuso desde dic. 2026; se conservan)
       etl/                  ETL de imágenes: drive/<id>/<origen>/<día>/ (originales de Drive), curadas/<id>/<día>/
                             (aptas para IA, enderezadas), <id>/*.csv (cruce) y <id>/hojas/ (hojas de contacto)
       diara.db              Base SQLite (se crea sola): proyectos, imagenes, usuarios, asignaciones, observaciones,
@@ -87,6 +88,11 @@ Los proyectos viven en la tabla `proyectos` de la base. `data/proyectos.csv` sol
 tabla la primera vez que arranca el servidor. Desde **+ Nuevo proyecto** o **✏️ Editar** se registran:
 - **Datos generales**: nombre, institución, estado inicial (Planificado o En ejecución), contratista, descripción.
 - **Contrato y cronograma**: n.º de contratación (SICOP), monto (₡), versión del cronograma, fechas de inicio y fin.
+- **Sugerencias al editar** (`src/sugerencias.py`): «Usar las fechas de la contratación» llena inicio y fin con la
+  contratación cargada (prefiere la verificada; avisa si no lo está o si el inicio es la fecha de adjudicación) y
+  «Usar lo que manda la cámara» llena la frecuencia y el horario con lo que la cámara envió de verdad (intervalo típico
+  entre fotos y franja del 90 % de las fotos; avisa si la cámara cumple muy por debajo). Solo llenan el formulario:
+  el administrador revisa y guarda.
 - **Ubicación**: provincia, cantón, distrito, señas, **latitud y longitud** (obligatorias). Se validan dentro de
   Costa Rica (incluida la Isla del Coco), con vista previa en el mapa y botón "Usar mi ubicación" para visitas de campo.
   Las coordenadas se usan para el clima de Google; "Probar clima" confirma que responden.
@@ -114,11 +120,49 @@ La lista se filtra por estado (por defecto, solo las **activas**) y se busca por
 Las obras **Finalizadas o Canceladas** salen del resumen, dejan de consultar el clima y no se incluyen en los reportes
 por correo; sus datos e historial se conservan. Las Suspendidas siguen activas, marcadas en naranja.
 
+## Un solo cálculo por obra (src/tablero.py)
+El Home del auditor, Administración, Seguimiento, el panel y el reporte (PDF y correo) leen los números de cada obra
+de la misma función, así nunca se contradicen:
+- **`avisos`**: todas las alertas activas contadas una vez (obra A-xx, empresa C-xx, contratación K-xx y cámara S-xx),
+  con cuántas son altas y cuántas están vencidas. El panel las reúne en la **bandeja de alertas**, arriba del Resumen;
+  cada sección conserva su detalle.
+- **Vigencia**: si la última foto tiene más de `UMBRALES["datos_vigentes_dias"]` (3) días, la tarjeta lo dice primero
+  y sus indicadores van en gris. Ningún indicador se pinta verde si hay obras sin datos recientes.
+- **Requiere atención**: una línea por obra con sus motivos (cámara caída, alertas altas, vencidas, observaciones),
+  del más grave al menos grave, con enlace directo a la sección del panel.
+- **Caché**: el cálculo de una obra se guarda y se reutiliza mientras no cambie nada (escrituras en la base, archivo de
+  la base, registro diario, carpeta de fotos o la fecha); tope de 10 minutos. Con 4 obras el Home pasó de ~1,2 s a ~0,2 s
+  desde la segunda consulta. Para que funcione, consultar alertas ya no escribe en la base si nada cambió.
+- Las obras de **ejemplo** (fotos sintéticas) se marcan como tales, no cuentan en los indicadores y no van en el reporte.
+
+## Evidencia de cada alerta y contraste de colores
+- **«Ver evidencia»** (cada alerta del panel; `src/evidencia.py`): muestra los días y una muestra de hasta 6 fotos por
+  día que respaldan la alerta, con la razón de por qué esos días. Episodios (A-01, A-05, C-03, C-04, S-04): desde
+  que empezó, hasta 3 días con fotos; cambio de encuadre (S-03): el día antes y el día del cambio; cámara sin fotos
+  (S-06, S-01): las últimas fotos que llegaron; alertas vigentes: los últimos 3 días con fotos; contratación (K-xx):
+  remite al procedimiento. Desde ahí se abre el día completo en el calendario.
+- **Contraste (WCAG, la misma fórmula de WhoCanUse):** el texto en colores del semáforo usa tonos propios
+  (`--al-t`, `--wa-t`, `--ok-t`, `--cl-t` en `base.css`) con razón ≥ 4,5 en modo claro y oscuro; antes las
+  etiquetas daban entre 1,95 (ámbar) y 3,38 (rojo). Barras y gráficos siguen con los colores de relleno.
+
+## Análisis de la IA: zona de la obra, antes y después, validación
+- **Zona de la obra** (Administración → Proyectos → «Zona de la obra»; `src/ia/zona.py`): sobre una foto reciente se
+  marca con clics el área de la obra. La IA solo cuenta personas y vehículos cuyo punto de apoyo (centro del borde
+  inferior de la caja) cae adentro: así no cuenta el tránsito (en el Puente, 3187 de 3250 fotos tenían «vehículos»).
+  Al guardar se recalculan los conteos de todas las fotos desde las cajas guardadas (sin volver a correr el detector)
+  y se vuelve a publicar la obra; es reversible («Toda la foto»). El panel dice «Vehículos» (no «Maquinaria»): el
+  detector reconoce autos, buses y camiones, no maquinaria de obra.
+- **Antes y después** (panel → Resumen; `src/antes_despues.py`): dos fotos a la misma hora separadas por 1 semana,
+  1 mes o desde el inicio (±3 días de tolerancia). Evidencia de avance que no depende de la IA.
+- **Validación de detecciones** (visor de fotos → «¿La detección de la IA es correcta?»; `src/validacion_ia.py`):
+  el auditor marca correcta o incorrecta y por qué. «Resumen de la IA» muestra la precisión validada de la obra y el
+  error más común; las fotos validadas sirven para entrenar un detector propio más adelante.
+
 ## Seguimiento y análisis (Administración → Seguimiento)
 Tabla comparativa de todas las obras (`src/seguimiento.py`): avance previsto y observado, **brecha y su tendencia en
 los últimos 7 registros** (▲ recupera / ▼ se atrasa más), alertas por gravedad, % del plazo contractual consumido
 (requiere fechas de inicio y fin), días desde el último dato de la cámara, lluvia y días no aptos de la última semana,
-observaciones abiertas y aportes por revisar. Incluye conteo por estado, gráfico de brecha por obra, alertas activas
+observaciones abiertas. Incluye conteo por estado, gráfico de brecha por obra, alertas activas
 por tipo (A-01 a A-04), los últimos cambios de estado y exportación a CSV (`/api/admin/seguimiento.csv`).
 
 ## Alertas: inactividad con datos reales (A-05) y ciclo de vida
@@ -180,6 +224,32 @@ evidencia, no del avance. Se muestran en el panel, en las tarjetas y avisos de a
 Con los datos actuales, Limoncito, el Puente y Ticabán muestran S-06: la última foto cargada es de jul. 2026, abr. 2026
 y sep. 2025. Puede ser que la cámara ya no envíe o que falte volver a correr el ETL; el texto de la alerta lo aclara.
 
+## Contratación desde fuentes oficiales (panel del proyecto → Contratación)
+Quién ganó la obra, por cuánto, con cuántas ofertas y con qué plazo, según las fuentes públicas (E-PROERI, SICOP,
+comunicados del MEP, E-Reporting). De dónde sale cada dato y cómo se buscó: `docs/fuentes_datos_gobierno.md`.
+
+- **Carga**: Administración → Proyectos → «Datos de contratación» (o `python backend/cargar_contrataciones.py <archivo>`).
+  La plantilla (`/api/admin/contrataciones/plantilla.csv`) lleva una fila por obra y procedimiento, identificada por
+  el **ID del proyecto** en dIAra: nunca se asocia por nombre (los nombres oficiales y los de dIAra no coinciden).
+  Es todo o nada: si una fila tiene un error no se guarda ninguna. Volver a cargar actualiza sin duplicar.
+  Montos aceptados: `6 506 399 999,98`, `5.879.842,80`, `1,387,550,120.00`, con o sin ₡ / US$. Fechas ISO o dd/mm/aaaa.
+- **Revisión humana**: todo lo cargado queda *Propuesto*. Una persona lo compara con sus fuentes y lo marca
+  *Verificado* en el panel; **solo lo verificado genera alertas**. Si un dato verificado cambia en una carga
+  posterior, vuelve a *Propuesto*. Cada alta, cambio de campo y revisión queda en el historial (tabla
+  `contrataciones_cambios`).
+- **Datos piloto**: `data/referencia/contrataciones_piloto.csv` (P-001 Limoncito, P-004 → CONAVI-PU-069 y P-005 Ticabán).
+  La asociación P-004 = puente PU-069 se hizo por las coordenadas y **debe confirmarla la CGR** antes de verificarla.
+
+| Código | Cuándo se activa |
+|---|---|
+| K-01 (MEDIA) | La licitación recibió una sola oferta (sin competencia) |
+| K-02 (MEDIA / ALTA) | El monto de la obra supera el presupuesto base en más de 10 % (ALTA desde 20 %). Solo compara montos en la misma moneda (`config.UMBRALES["sobrecosto_pct"]`) |
+| K-04 (MEDIA) | Hubo licitaciones fracasadas antes de la adjudicada |
+| K-05 (ALTA) | La fuente oficial da la obra por terminada (fecha de entrega o estado «Finalizado/Entregado») y en dIAra sigue activa. MEDIA en el caso inverso |
+
+Las K-xx tienen el mismo ciclo de vida que las demás alertas de la obra (Gestionar, historial, vencida). K-03
+(atraso según el avance oficial) queda para la fase 2, con el conector de E-Reporting.
+
 ## Auditores (Administración → Auditores)
 Crear (nombre, correo, contraseña inicial, frecuencia del reporte y proyectos), **Editar** (nombre, correo de acceso y
 frecuencia), cambiar la frecuencia directo en la tabla, activar/desactivar el acceso, cambiar contraseña y asignar
@@ -210,6 +280,9 @@ las A-xx en el panel, las tarjetas, el Seguimiento y el PDF. Umbrales en `config
 | C-03 | La bitácora declara maquinaria operando o más personal del que detectó la IA |
 | C-04 | La bitácora justifica el paro por lluvia fuerte y el clima registrado fue apto |
 | C-05 | 3 o más de los últimos 7 días con actividad en cámara sin bitácora (solo si hay empresa asignada) |
+| C-06 | % del presupuesto ejecutado supera en más de 20 pts el avance PLANIFICADO del cronograma de la empresa a la fecha del último costo (ALTA desde 40). No depende de la IA: sirve cuando el avance físico no se mide |
+
+Las comparaciones se hacen **a la misma fecha**: C-02 usa el gasto hasta el corte de la cámara (último registro) y C-06 lo planificado a la fecha del último costo.
 
 ## Si Administración aparece vacía
 La página ahora muestra un aviso rojo cuando la API falla. Causas habituales: la página se abrió como archivo o con
@@ -228,7 +301,7 @@ Cada proyecto tiene su propio token (se genera en Editar → Cámara; se muestra
     curl -H "Authorization: Bearer dia_..." -F foto=@captura.jpg -F tomada=2026-10-24T14:30:00          https://<servidor>/api/camaras/P-004/imagenes
 
 Las fotos se guardan en `data/obras/<id>/camara/` y en la tabla `imagenes`. Una obra sin registro diario de la IA
-muestra en su panel las imágenes recibidas, las observaciones, el clima real y los aportes.
+muestra en su panel las imágenes recibidas, las observaciones y el clima real.
 
 ## ETL de imágenes desde Google Drive
 Trae las fotos de la cámara de obra desde una carpeta **pública** de Drive (sin clave), arma una tabla de metadatos y
@@ -360,6 +433,12 @@ registro (`/api/auditor/{proyecto}/clima/registro.csv`) y muestra su historial d
    el uso de la CGR califica, o contratar sus planes comerciales antes de producción. Mantener las atribuciones.
 
 ## Reportes automáticos por correo (Administración → Reportes)
+Contenido (desde nov. 2026): un **titular** con lo que pasó en el período (si llegaron fotos, alertas nuevas, vencidas),
+indicadores unificados, una línea por obra en «Requiere atención» y, por obra, la ficha con la contratación
+**verificada** y la última foto en la misma fila; las secciones sin contenido (clima, observaciones) se
+resumen en una línea. El **asunto** del correo dice lo urgente («Sin datos recientes de ninguna obra», «4 alerta(s)
+alta(s) · 6 vencida(s)») y cada obra trae su enlace a la sección del panel que requiere atención.
+
 Cada persona recibe **un PDF con el resumen de todos sus proyectos asignados** (el administrador: todas las obras).
 La frecuencia se define por persona: **No recibir · Diario · Resumen semanal · Resumen quincenal**.
 
@@ -374,7 +453,7 @@ proyectos (con una columna **Cámara** con los códigos S-xx), lista de "requier
 con alertas) y, por proyecto: ficha (institución, contratista, SICOP, monto, plazo, cámara, coordenadas), indicadores,
 gráfico de avance previsto vs. observado, resumen de la IA, alertas, **salud de la cámara** (última foto, cobertura,
 fotos y días sin fotos del período, alertas S-xx y cambios de encuadre), clima del período (registro consolidado),
-observaciones, aportes ciudadanos y última imagen de la cámara. El correo repite los indicadores de la portada
+observaciones y última imagen de la cámara. El correo repite los indicadores de la portada
 (también "cámaras con alertas") y la lista de "requiere atención". El botón "Reporte PDF" de cada proyecto usa el mismo formato.
 
 **Calendario y plantilla configurables** (Administración → Reportes → "Calendario de envío y plantilla del reporte"):
@@ -417,15 +496,19 @@ una persona, "Enviar pendientes ahora" e historial.
 | `tareas\enviar_reportes.bat` | 1 vez al día (opcional) | Respaldo del envío automático: envía los reportes pendientes |
 Salida en `data/tareas.log`. En el Programador de tareas: Crear tarea básica → Desencadenador → Acción "Iniciar un programa" → el `.bat`.
 
+## Fotos públicas
+Las fotos reales que publica el sitio (última foto, time-lapse, carrusel de la portada y fondo del ingreso) se
+reducen a 960 px y se vuelven a codificar, lo que elimina los metadatos (EXIF, GPS); se guardan en
+`data/obras/<id>/camara/publica/`. **No se difuminan personas ni placas**: el proyecto lo decidió el 29/11/2026
+(PUB-01 descartado). El historial completo de fotos sigue siendo solo del panel de la CGR.
+
 ## Seguridad
-- Contraseñas guardadas con PBKDF2 (nunca en texto plano). Sesión en cookie HttpOnly firmada, 8 horas.
+- Contraseñas guardadas con PBKDF2 (nunca en texto plano). Sesión en cookie HttpOnly firmada, de 1 hora
+  desde el ingreso (`config.SESION_HORAS`; no se renueva con el uso: al vencer, el panel pide ingresar de nuevo).
 - Cada petición vuelve a leer el usuario: desactivar a alguien o quitarle un proyecto aplica de inmediato.
 - Un auditor recibe 404 en proyectos que no tiene asignados; `/api/admin/*` responde 403 a quien no es admin.
-- Las fotos de aportes ciudadanos solo son públicas cuando un auditor las aprueba; mientras están pendientes solo las
-  ven el auditor de esa obra y el admin.
 - **Aislamiento de la empresa ejecutora**: el contratista solo accede a `/api/contratista/*` (y solo a sus obras),
-  a su sesión y al sitio público. Recibe 404 en la vista del auditor, en las imágenes de cámara y en las fotos de
-  aportes, y 403 en `/api/admin/*` y `/api/mis-proyectos`; las páginas de otros roles lo devuelven a `/contratista`.
+  a su sesión y al sitio público. Recibe 404 en la vista del auditor, y en las imágenes de cámara, y 403 en `/api/admin/*` y `/api/mis-proyectos`; las páginas de otros roles lo devuelven a `/contratista`.
   Nunca recibe el análisis de la IA, las alertas, las observaciones ni los reportes por correo.
 - **Sitio público sin análisis de auditoría**: `/api/resumen` solo publica datos generales, estado administrativo y
   el avance general observado con su fecha. No publica el estado calculado (atrasada…), la brecha, lo previsto, el
@@ -450,7 +533,8 @@ Salida en `data/tareas.log`. En el Programador de tareas: Crear tarea básica �
   temporal (base nueva con los proyectos de `data/proyectos.csv` y los usuarios de ejemplo) y la borra al terminar.
 - Cubren: alertas A-01..A-04 e indicadores (`test_alertas.py`), alertas C-01..C-05 del cruce con la empresa
   ejecutora (`test_alertas_contratista.py`), reglas de curación del ETL (`test_curacion.py`), permisos por rol y lo
-  que publica el sitio público (`test_permisos.py`) y la API de cámaras (`test_api_camaras.py`).
+  que publica el sitio público (`test_permisos.py`), la API de cámaras (`test_api_camaras.py`), el cálculo único por obra, la caché y el reporte (`test_tablero.py`) y la carga,
+  revisión y alertas K-xx de contratación (`test_contratacion.py`).
 - Los umbrales se leen de `config.py`: cambiar un umbral no rompe las pruebas, pero cambiar una **regla** sí.
 - Al agregar una alerta o una regla nueva, agregar su prueba en el mismo cambio.
 - GitHub las corre solo en cada push y pull request (`.github/workflows/pruebas.yml`, pestaña "Actions").
@@ -460,4 +544,45 @@ Salida en `data/tareas.log`. En el Programador de tareas: Crear tarea básica �
 - Cerrar sesión borra la cookie, pero el token sigue siendo válido hasta vencer (sin lista de revocación).
 - SQLite en Cloud Run no persiste: migrar a Cloud SQL (PostgreSQL) para producción.
 - El "Resumen de la IA" se genera con reglas sobre los datos, no con un modelo de lenguaje.
-- Fuera de alcance por ahora: integración con SICOP.
+- Contratación: la carga es por plantilla. Pendiente: conector automático a E-Reporting (fase 2, alerta K-03),
+  consulta a SICOP (fase 3) y asistente de búsqueda con IA que proponga datos para revisión humana (fase 4).
+
+## Revisión con el profesor (dic. 2026)
+
+- **Vista de detalle más liviana** (`proyecto.html`): al entrar solo se ve el Resumen (estado, indicadores, las 3
+  alertas más graves con un botón para el resto, el gráfico principal y el resumen de la IA). Las demás secciones están
+  plegadas: muestran su título y **una línea de síntesis** con el hallazgo principal (por ejemplo, «La cámara no envía
+  fotos desde el 02/07/2026 · 3 alerta(s)»), en rojo si requiere atención. Cada persona abre las que necesita y el
+  navegador recuerda cuáles dejó abiertas (`localStorage`, clave `diara.secciones`). Los enlaces internos (menú,
+  «Ver en Cámara →», evidencia) abren la sección de destino. La tira de últimas fotos y el antes/después pasaron a
+  Imágenes.
+- **Sin aportes ciudadanos**: el cliente no quiere auditoría ciudadana en esta etapa. Se quitaron el formulario de la
+  portada, la lista pública, la moderación en el panel, los indicadores «Aportes por revisar» y la sección del PDF.
+  Se conserva la **suscripción a avisos**; el Resumen dice cuántas personas la pidieron (`GET /api/auditor/{id}/suscripciones`).
+  Los aportes ya recibidos quedan en la tabla `aportes` (no se borran ni se muestran).
+- **Estilo común de los gráficos** (`common.js`: `marcoPct`, `lineaPct`, `finalesPct`): guías finas y sólidas cada
+  25 %, líneas de 2 px, el último valor de cada serie escrito junto a su punto, leyenda con trazos (sólido / a guiones)
+  y la brecha en el título en lugar de repetirla dentro del gráfico. Las barras de actividad tienen la punta redondeada
+  y 2 px de aire entre días. Un **tooltip propio** aparece al instante al pasar sobre cualquier gráfico SVG (toma el
+  texto de sus `<title>`, que siguen sirviendo a los lectores de pantalla).
+
+## Fuente oficial de PROERI: herramienta del administrador (dic. 2026)
+
+`Administración → Proyectos → «Fuente oficial»` en cada obra (`src/fuente_oficial.py`). **No hay tarea automática**:
+la consulta corre solo cuando el administrador la pide, porque los datos de contratación cambian poco y la fuente
+publica cortes mensuales.
+
+- **De dónde salen los datos**: el tablero público E-Reporting dibuja su mapa y su tabla con una capa pública de ArcGIS
+  («Seguimiento_de_Proyectos_V3», `config.FUENTE_OFICIAL`). Se consulta por el **código oficial** de la obra
+  (`MEP-CE-029`, `CONAVI-PU-069`): obra (capa 0), vínculo obra–licitación (6), licitación (3) y **avance físico
+  reportado** (7). Modo cuidadoso: 4 pedidos con pausa, una obra a la vez.
+- **Qué ve el administrador**: la obra según la fuente (para confirmar que es la misma), una tabla «en dIAra / fuente
+  oficial» con los datos distintos resaltados y el último avance físico oficial. Las diferencias de solo tildes o
+  puntuación no cuentan como cambio.
+- **Qué se carga**: con su confirmación, por el mismo camino que la plantilla (`contratacion.cargar_filas`): queda
+  **«Propuesto»** hasta que una persona lo verifique en la sección Contratación de la obra. No se toman de la fuente el
+  monto adjudicado y su moneda, las ofertas ni el presupuesto base. El avance físico va a `contrataciones_avances` y se
+  muestra en la ficha del procedimiento. La respuesta original queda en `data/referencia/fuente_oficial/`.
+- **K-03**: si la fecha de fin prevista de un procedimiento verificado se corre hacia adelante entre dos cargas, se
+  genera la alerta (MEDIA; ALTA desde 90 días). En la primera consulta real, el Puente (P-004) pasó del 27/08/2027 al
+  28/09/2027 según la fuente.

@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, Fil
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from config import ETL
-from src import store, proyectos, tablero, clima, reporteria, seguimiento, programador
+from src import store, proyectos, tablero, clima, reporteria, seguimiento, programador, contratacion, contratista, sugerencias, fuente_oficial
 from routes.sesion import admin_actual
 
 router = APIRouter(prefix="/api/admin", dependencies=[Depends(admin_actual)])
@@ -94,6 +94,33 @@ def cambiar_estado(pid: str, c: CambioEstado, yo: dict = Depends(admin_actual)):
     try: return {"ok": True, "proyecto": proyectos.cambiar_estado(pid, c.estado, c.motivo, yo["correo"])}
     except proyectos.ErrorProyecto as e: raise HTTPException(400, str(e))
 
+class Zona(BaseModel):
+    puntos: list[list[float]] | None = None
+
+@router.get("/proyectos/{pid}/zona")
+def zona_obra(pid: str):
+    """Zona vigente y una foto de referencia con sus detecciones, para dibujarla (src/ia/zona.py)."""
+    from src.ia import zona
+    if not proyectos.obtener(pid): raise HTTPException(404, "Proyecto no encontrado")
+    return dict(puntos=zona.leer(pid), foto=zona.foto_muestra(pid))
+
+@router.put("/proyectos/{pid}/zona")
+def guardar_zona(pid: str, z: Zona, yo: dict = Depends(admin_actual)):
+    """Guarda la zona (o la quita, con puntos vacíos) y recalcula los conteos de la IA de toda la obra desde las
+    cajas guardadas, sin volver a correr el detector; luego vuelve a publicar la obra. Tarda unos segundos."""
+    from src.ia import zona
+    if not proyectos.obtener(pid): raise HTTPException(404, "Proyecto no encontrado")
+    try: zona.guardar(pid, z.puntos)
+    except zona.ErrorZona as e: raise HTTPException(400, str(e))
+    return zona.aplicar(pid)
+
+@router.get("/proyectos/{pid}/sugerencias")
+def sugerencias_proyecto(pid: str):
+    """Valores sugeridos para el formulario: frecuencia y horario que cumple la cámara, y plazo según la contratación
+    (src/sugerencias.py). No guarda nada: el administrador decide."""
+    if not proyectos.obtener(pid): raise HTTPException(404, "Proyecto no encontrado")
+    return dict(captura=sugerencias.captura(pid), plazo=sugerencias.plazo(pid))
+
 @router.get("/proyectos/{pid}/historial")
 def historial_proyecto(pid: str):
     if not proyectos.obtener(pid): raise HTTPException(404)
@@ -121,6 +148,36 @@ def probar_clima(pid: str):
     if not p: raise HTTPException(404)
     try: return {"ok": True, "actual": clima.actual(p)}
     except clima.ErrorClima as e: raise HTTPException(400, str(e))
+
+# ---------- Contratación desde fuentes oficiales (src/contratacion.py) ----------
+@router.get("/contrataciones/plantilla.csv")
+def plantilla_contrataciones():
+    """Plantilla de carga (con una fila de ejemplo): es el formato que se pide por oficio a PROERI, la DIE o CONAVI."""
+    return Response(contratacion.plantilla().encode("utf-8-sig"), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="plantilla_contrataciones.csv"'})
+
+@router.post("/contrataciones/carga")
+async def cargar_contrataciones(archivo: UploadFile = File(...), yo: dict = Depends(admin_actual)):
+    """Carga la plantilla (CSV o Excel). Todo queda "Propuesto" hasta que alguien lo verifique en el panel de la obra."""
+    try: return contratacion.cargar(archivo.filename, await archivo.read(), yo["correo"])
+    except contratista.ErrorContratista as e: raise HTTPException(400, str(e))   # incluye ErrorContratacion
+
+
+# ---------- Consulta a la fuente oficial de PROERI (src/fuente_oficial.py) ----------
+@router.get("/proyectos/{pid}/fuente-oficial")
+def consultar_fuente_oficial(pid: str, codigo: str | None = None):
+    """Busca la obra en la fuente oficial (solo cuando el admin lo pide) y devuelve la propuesta, sin guardar nada."""
+    if not proyectos.obtener(pid): raise HTTPException(404, "Proyecto no encontrado")
+    try: return fuente_oficial.consultar(pid, codigo)
+    except fuente_oficial.ErrorFuente as e: raise HTTPException(400, str(e))
+
+@router.post("/proyectos/{pid}/fuente-oficial")
+def cargar_fuente_oficial(pid: str, yo: dict = Depends(admin_actual)):
+    """Carga la propuesta recién consultada: queda «Propuesto» hasta que alguien la verifique en el panel de la obra."""
+    if not proyectos.obtener(pid): raise HTTPException(404, "Proyecto no encontrado")
+    try: return fuente_oficial.cargar(pid, yo["correo"])
+    except (fuente_oficial.ErrorFuente, contratista.ErrorContratista) as e: raise HTTPException(400, str(e))
+
 
 # ---------- Usuarios y asignaciones ----------
 @router.get("/usuarios")

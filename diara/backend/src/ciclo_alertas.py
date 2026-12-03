@@ -33,7 +33,8 @@ from src.clima.comun import ahora_cr
 ESTADOS = ["Abierta", "En revisión", "Justificación solicitada", "Confirmada", "Descartada"]
 CON_MOTIVO = {"Justificación solicitada", "Confirmada", "Descartada"}
 EN_CURSO = {"Abierta", "En revisión"}            # las que pueden vencerse
-FAMILIAS = {"obra": ("A-", "C-"), "camara": ("S-",)}   # se sincronizan por separado (las calculan módulos distintos)
+FAMILIAS = {"obra": ("A-", "C-", "K-"), "camara": ("S-",)}   # se sincronizan por separado (las calculan módulos distintos);
+                                                            # K-xx (contratación) se calculan junto con las de la obra
 
 
 class ErrorAlerta(ValueError):
@@ -76,8 +77,12 @@ def sincronizar(pid, alertas, familia, ahora=None):
             if estado == "Descartada" and p["gravedad"] != "ALTA" and a["gravedad"] == "ALTA":   # empeoró: se reabre
                 estado = "Abierta"
                 _historial(c, p["id"], "Descartada", "Abierta", "Reabierta automáticamente: la alerta subió a gravedad ALTA", "sistema")
-            c.execute("""UPDATE alertas SET gravedad=?, periodo=?, descripcion=?, regla=?, ultima_deteccion=?, activa=1, estado=?
-                         WHERE id=?""", (a["gravedad"], a["periodo"], a["descripcion"], a.get("regla"), hoy.isoformat(), estado, p["id"]))
+            nuevo = (a["gravedad"], a["periodo"], a["descripcion"], a.get("regla"), hoy.isoformat(), 1, estado)
+            # Solo se escribe si algo cambió: así consultar el panel no modifica la base (tablero.py guarda los
+            # cálculos en caché mientras la base no cambie; ver tablero.calculos)
+            if nuevo != tuple(p[k] for k in ("gravedad", "periodo", "descripcion", "regla", "ultima_deteccion", "activa", "estado")):
+                c.execute("""UPDATE alertas SET gravedad=?, periodo=?, descripcion=?, regla=?, ultima_deteccion=?, activa=?, estado=?
+                             WHERE id=?""", (*nuevo, p["id"]))
         for clave, p in previas.items():   # ya no se detectan
             if clave not in vistas and p["activa"]:
                 c.execute("UPDATE alertas SET activa=0 WHERE id=?", (p["id"],))
