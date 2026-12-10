@@ -1,11 +1,10 @@
 <!DOCTYPE html>
 <!--
   Panel de un proyecto (ruta /proyecto?p=ID). Lo usan auditores (solo sus proyectos asignados) y administradores (todos).
-  Una sola página con scroll; el menú de arriba (.subnav) marca la sección visible (panel.js: seguirScroll).
+  Pestañas independientes: el menú de arriba (.subnav) muestra una sección a la vez (abrirPestana; el id va en el hash).
   Secciones: Resumen · Imágenes · Cámara · Empresa ejecutora · Contratación · Clima · Calendario y observaciones · Registros.
-  Para no abrumar (revisión con el profesor, dic. 2026): solo el Resumen está abierto al entrar. Las demás secciones son
-  plegables (.plegable): muestran su título y una línea de síntesis con el hallazgo principal (sintesis()), y cada persona
-  abre las que necesita; las que deja abiertas se recuerdan en su navegador (plegar(), localStorage "diara.secciones").
+  Para no abrumar (revisión con el profesor, dic. 2026): cada sección es su propia pestaña, con una línea de síntesis
+  bajo el título con el hallazgo principal (sintesis()). Antes eran secciones plegables en una sola página con scroll.
   Los aportes ciudadanos se quitaron (el cliente no quiere auditoría ciudadana en esta etapa); queda la suscripción.
   "Cámara" (Salud de la cámara) muestra qué fotos llegaron, cuándo y con qué calidad, los cambios de encuadre y las
   alertas S-xx (GET /api/auditor/{pid}/salud-camara; reglas en backend/src/salud_camara.py). Se ve también sin datos de IA.
@@ -55,28 +54,10 @@
 .dia{position:relative}.dia.con-obs::after{content:"";position:absolute;right:5px;bottom:5px;width:7px;height:7px;border-radius:50%;background:var(--pr)}
 /* Ventanas de observaciones (formObs, listaObs) */
 .obs-foto{display:flex;gap:10px;align-items:center;margin:4px 0 6px}.obs-foto img{width:120px;border-radius:var(--radio)}
-/* Secciones plegables: el título es un botón con flecha y debajo va una línea de síntesis (el hallazgo principal).
-   Cerrada, la sección solo muestra eso; la descripción larga (.desc) aparece al abrirla. */
-.cuerpo[hidden]{display:none!important}
-.plegable>.tit h2 .pliegue{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:14px}
-.plegable>.tit h2 .pliegue:hover{color:var(--pr)}
-/* Flecha dentro de un círculo (como los controles del sitio de la CGR): deja claro que la sección se abre */
-.pliegue::after{content:"";flex:none;width:30px;height:30px;border-radius:50%;background:var(--prt) no-repeat center/14px
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 5l5 5 5-5' fill='none' stroke='%23384a99' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");transition:transform .2s}
-.pliegue[aria-expanded="true"]::after{transform:rotate(180deg)}
-/* Modo oscuro: la flecha en el azul aclarado (--pr oscuro), si no, no se ve sobre el círculo */
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pliegue::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 5l5 5 5-5' fill='none' stroke='%239aa8e8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}}
-:root[data-theme="dark"] .pliegue::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 5l5 5 5-5' fill='none' stroke='%239aa8e8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-/* Cerrada, cada sección es una tarjeta (blanca, sombra suave, filete azul a la izquierda): se lee como un índice de
-   lo que hay para abrir. Abierta, vuelve a ser una sección de página, para no meter tarjetas dentro de una tarjeta. */
-.bloque.plegable:not(.abierta){background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--pr);border-radius:var(--radio);box-shadow:var(--sombra);padding:16px 20px;margin-top:12px}
-.bloque.plegable:not(.abierta) .tit h2{font-size:21px}
-.bloque.plegable:not(.abierta):hover{box-shadow:0 6px 20px rgba(19,40,125,.12)}
-.pliegue:focus-visible{outline:2px solid var(--pr);outline-offset:4px;border-radius:4px}
-.sintesis{margin:4px 0 0;font-size:15px;cursor:pointer}.sintesis.mal{color:var(--al-t)}
-.plegable:not(.abierta)>.tit .desc{display:none}
-.plegable:not(.abierta)>.tit{margin-bottom:0}
-.pista{margin:14px 0 0;font-size:13.5px}
+/* Pestañas (abrirPestana): se ve una sección a la vez, sin la línea divisoria de cuando iban una tras otra */
+main .bloque + .bloque{margin-top:0;border-top:0}
+/* Línea de síntesis bajo el título de cada pestaña (el hallazgo principal); en rojo si hay un problema */
+.sintesis{margin:4px 0 0;font-size:15px}.sintesis.mal{color:var(--al-t)}
 /* Calendario de un mes con navegación */
 .cal-nav{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
 .cal-nav select{width:auto;flex:1;text-align:center;text-transform:capitalize;font-weight:600}
@@ -178,7 +159,7 @@ tr.contradice td{background:#d645450f}
   <span class="usuario" id="usuario"></span>
   <button class="sm" id="salir">Salir</button>
 </header>
-<div class="subnav" role="navigation" aria-label="Secciones del panel"><div class="in">
+<div class="subnav" role="navigation" aria-label="Secciones del panel"><div class="in" role="tablist">
   <a href="#resumen">Resumen</a><a href="#imagenes">Imágenes</a><a href="#camara">Cámara</a><a href="#empresa">Empresa ejecutora</a><a href="#contratacion">Contratación</a><a href="#clima">Clima</a>
   <a href="#calendario">Calendario y observaciones</a><a href="#registros">Registros</a>
 </div></div>
@@ -202,11 +183,10 @@ tr.contradice td{background:#d645450f}
         <p class="mu" style="margin:10px 0 0">Generado a partir de las detecciones, el cronograma y el clima. Es un apoyo: valide con las imágenes.</p>
         <p style="margin:8px 0 0;font-size:13.5px" id="ia-precision"></p></div>
     </div>
-    <p class="mu pista">El resto del detalle está en las secciones de abajo: abra solo las que necesite. Las que deje abiertas se recuerdan la próxima vez.</p>
   </section>
 
   <!-- IMÁGENES: última foto de cada día, antes y después (sin IA) y las últimas capturas con las detecciones -->
-  <section class="bloque plegable" id="imagenes">
+  <section class="bloque hide" id="imagenes">
     <div class="tit"><div><h2>Imágenes</h2><p class="sintesis" id="sin-imagenes">Cargando…</p>
       <p class="mu desc">Capturas de la cámara con las detecciones de la IA. Recuadro rojo = confianza baja.</p></div></div>
     <h3 style="margin:0 0 8px">Última imagen de cada día</h3>
@@ -219,7 +199,7 @@ tr.contradice td{background:#d645450f}
   </section>
 
   <!-- SALUD DE LA CÁMARA: qué fotos llegaron, cuándo y con qué calidad (ítems EDA-01 y ALE-03 del backlog) -->
-  <section class="bloque plegable" id="camara">
+  <section class="bloque hide" id="camara">
     <div class="tit"><div><h2>Salud de la cámara</h2><p class="sintesis" id="sin-camara">Cargando…</p><p class="mu desc">Qué fotos llegaron, cuándo y con qué calidad. Una alerta de cámara indica que la evidencia se está perdiendo o cambió; no dice nada del avance de la obra.</p></div></div>
     <div class="kpis" id="cam-kpis"><p class="vacio-msg">Cargando…</p></div>
     <div class="card sec"><div class="tit" style="margin-bottom:6px"><h3 style="margin:0">Alertas de la cámara</h3><button class="sm" data-historial-alertas>Historial de alertas</button></div><div id="cam-alertas"></div></div>
@@ -254,7 +234,7 @@ tr.contradice td{background:#d645450f}
        (formObs() y listaObs() en el script), porque cada observación pertenece a un día de evidencia. -->
 
   <!-- EMPRESA EJECUTORA: lo que declara el contratista frente a lo que observa la IA -->
-  <section class="bloque plegable" id="empresa">
+  <section class="bloque hide" id="empresa">
     <div class="tit"><div><h2>Empresa ejecutora</h2><p class="sintesis" id="sin-empresa">Cargando…</p><p class="mu desc" id="e-meta">Cronograma, bitácora y costos que carga el contratista, comparados con lo que registra la cámara y el clima real.</p></div></div>
     <div class="kpis" id="e-kpis"></div>
     <div class="grid g2 sec">
@@ -272,7 +252,7 @@ tr.contradice td{background:#d645450f}
   </section>
 
   <!-- CONTRATACIÓN: datos oficiales del procedimiento (src/contratacion.py) -->
-  <section class="bloque plegable" id="contratacion">
+  <section class="bloque hide" id="contratacion">
     <div class="tit"><div><h2>Contratación</h2><p class="sintesis" id="sin-contratacion">Cargando…</p><p class="mu desc">Quién ganó la obra, por cuánto y con qué plazo, según las fuentes oficiales (E-PROERI, SICOP, MEP, CONAVI).
       Lo cargado queda <b>propuesto</b> hasta que una persona lo revise contra sus fuentes; solo lo <b>verificado</b> genera alertas.</p></div></div>
     <div class="card sec" id="k-alertas-card" hidden><h3>Alertas de contratación</h3><div id="k-alertas"></div></div>
@@ -280,7 +260,7 @@ tr.contradice td{background:#d645450f}
   </section>
 
   <!-- CLIMA -->
-  <section class="bloque plegable" id="clima">
+  <section class="bloque hide" id="clima">
     <div class="tit"><div><h2>Clima</h2><p class="sintesis" id="sin-clima">Cargando…</p><p class="mu desc">Sirve para distinguir inactividad justificada por lluvia. Datos reales de modelos meteorológicos (Google Weather, Open-Meteo, Meteoblue, Meteosource), consolidados por día.</p></div></div>
     <div class="grid g2">
       <div class="card" id="clima-actual"><h3>Ahora en la obra</h3><p class="vacio-msg">Cargando…</p></div>
@@ -310,7 +290,7 @@ tr.contradice td{background:#d645450f}
   </section>
 
   <!-- CALENDARIO Y OBSERVACIONES: cada día muestra su registro, sus fotos (visor) y sus observaciones (ventanas emergentes) -->
-  <section class="bloque plegable" id="calendario">
+  <section class="bloque hide" id="calendario">
     <div class="tit"><div><h2>Calendario y observaciones</h2><p class="sintesis" id="sin-calendario">Cargando…</p><p class="mu desc">Seleccione un día para ver su registro, sus imágenes y sus observaciones. Los días con observaciones llevan un punto. Las observaciones quedan en el expediente y se incluyen en el reporte.</p></div>
       <button id="ver-obs">Observaciones</button></div>
     <div class="leg" id="cal-leg" style="margin:0 0 12px"></div>
@@ -327,7 +307,7 @@ tr.contradice td{background:#d645450f}
   </section>
 
   <!-- REGISTROS -->
-  <section class="bloque plegable" id="registros">
+  <section class="bloque hide" id="registros">
     <div class="tit"><div><h2>Registros diarios</h2><p class="sintesis" id="sin-registros">Cargando…</p><p class="mu desc">Recursos detectados por la IA, clima y avance. Clic en una fila para verla en el calendario.</p></div>
       <div class="fila"><a class="btn sm" id="dl-pdf2">PDF</a><a class="btn sm" id="dl-xlsx">Excel</a></div></div>
     <label class="check" style="border:0;padding:0 0 10px"><input type="checkbox" id="solo-reg" checked> Solo días con registro</label>
@@ -462,14 +442,16 @@ function cargarAntesDespues(dias) {
 /* "Anotar" en una foto: ventana para registrar una observación con esa fecha y esa foto (ver formObs) */
 function anotar(im) { formObs({ fecha: im.fecha, im: im }) }
 
-/* ---------- secciones plegables ----------
-   Solo el Resumen está abierto al entrar. Cada sección .plegable se arma aquí: su título pasa a ser un botón y todo lo
-   que sigue al encabezado (.tit) va a un .cuerpo oculto. Cerrada, muestra el título y la síntesis (sintesis()).
-   plegar(id): alterna; plegar(id, true/false): abre/cierra; guardar=true recuerda la elección en este navegador
-   (solo cuando la persona toca el título: abrir por un enlace no cambia su preferencia). */
-var CLAVE_PLIEGUES = "diara.secciones";
-function abiertasGuardadas() { try { return JSON.parse(localStorage.getItem(CLAVE_PLIEGUES)) || [] } catch (e) { return [] } }
-/* Gráficos que se desplazan hasta lo más reciente: con la sección cerrada no tienen ancho, se ubican al abrirla */
+/* ---------- PESTAÑAS ----------
+   Cada sección del menú (.subnav) es una pestaña independiente: se ve UNA a la vez, sin un scroll que las una (pedido
+   del usuario, dic. 2026; reemplaza a las secciones plegables). Funciona igual que Administración y el panel del
+   contratista. Al entrar se abre el Resumen, salvo que la URL traiga otra (/proyecto?p=P-001#camara); el id va al hash
+   para que recargar o "Atrás" respeten la pestaña. Bajo el título de cada una queda la línea de síntesis (sintesis()).
+   Las pestañas ocultas (.hide en el menú, p. ej. en modoSinDatos) no se pueden abrir. */
+function pestanasVisibles() {
+  return $$(".subnav a").filter(function (a) { return !a.classList.contains("hide") }).map(function (a) { return a.getAttribute("href").slice(1) });
+}
+/* Gráficos que se desplazan hasta lo más reciente: en una pestaña oculta no tienen ancho, se ubican al mostrarla */
 var AL_ABRIR = {
   camara: function () {
     if (!S.camara || !S.camara.dias.length || S.camDia == null) return;
@@ -478,35 +460,37 @@ var AL_ABRIR = {
   },
   clima: function () { var g = $("#clima-graf .graf-scroll"); if (g) g.scrollLeft = 1e6 }
 };
-function plegar(id, abrir, guardar) {
-  var s = $("#" + id); if (!s || !s.classList.contains("plegable")) return;
-  var c = $(".cuerpo", s), ab = abrir == null ? c.hidden : abrir;
-  c.hidden = !ab; s.classList.toggle("abierta", ab); $(".pliegue", s).setAttribute("aria-expanded", ab);
-  if (ab && AL_ABRIR[id]) AL_ABRIR[id]();
-  if (guardar) {
-    var L = abiertasGuardadas().filter(function (x) { return x !== id }); if (ab) L.push(id);
-    try { localStorage.setItem(CLAVE_PLIEGUES, JSON.stringify(L)) } catch (e) {}
-  }
+var pestanaActual = null;
+function abrirPestana(id, desdeHistorial) {
+  if (id === "observaciones") id = "calendario";   /* #observaciones (aviso "sin resolver" del Home) es el calendario */
+  var P = pestanasVisibles(); if (P.indexOf(id) < 0) id = P[0];
+  pestanaActual = id;
+  $$("#contenido > section.bloque").forEach(function (s) { if (P.indexOf(s.id) >= 0) s.classList.toggle("hide", s.id !== id) });
+  $$(".subnav a").forEach(function (a) {
+    var on = a.getAttribute("href") === "#" + id;
+    a.classList.toggle("on", on); a.setAttribute("aria-selected", on ? "true" : "false");
+    /* En móvil el menú se desplaza horizontalmente: se centra la pestaña activa */
+    if (on) { var nav = a.parentNode; nav.scrollLeft = a.offsetLeft - nav.clientWidth / 2 + a.clientWidth / 2 }
+  });
+  if (!desdeHistorial && location.hash !== "#" + id) history.pushState(null, "", "#" + id);
+  scrollTo(0, 0);
+  if (AL_ABRIR[id]) AL_ABRIR[id]();
 }
-$$(".plegable").forEach(function (s) {
-  var tit = $(".tit", s), h = $("h2", tit), c = document.createElement("div");
-  c.className = "cuerpo"; c.id = s.id + "-cuerpo"; c.hidden = true;
-  while (tit.nextSibling) c.appendChild(tit.nextSibling);   /* se mueven los nodos: conservan sus eventos */
-  s.appendChild(c);
-  h.innerHTML = '<button type="button" class="pliegue" aria-expanded="false" aria-controls="' + c.id + '">' + h.innerHTML + "</button>";
-  $(".pliegue", h).onclick = $(".sintesis", tit).onclick = function () { plegar(s.id, null, true) };
-});
-abiertasGuardadas().forEach(function (id) { plegar(id, true) });
-/* Cualquier enlace interno (menú, "Ver en Cámara →", la evidencia de una alerta) abre la sección de destino antes de
-   que el navegador se desplace hasta ella */
+/* Cualquier enlace interno (menú, logo, "Ver en Cámara →", la evidencia de una alerta) abre la pestaña que contiene el
+   destino; si el destino es un elemento dentro de la pestaña, además se desplaza hasta él */
 document.addEventListener("click", function (e) {
   var a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a || a.getAttribute("href").length < 2) return;
-  var t = document.getElementById(a.getAttribute("href").slice(1)), s = t && t.closest(".plegable"); if (s) plegar(s.id, true);
+  var id = a.getAttribute("href").slice(1), t = document.getElementById(id), s = t && t.closest("#contenido > section.bloque");
+  if (!s) return;
+  e.preventDefault(); abrirPestana(s.id);
+  if (t !== s) t.scrollIntoView();
 });
-/* Línea de síntesis de una sección: el hallazgo principal en una frase; mal=true la pinta en rojo */
+addEventListener("popstate", function () { abrirPestana(location.hash.slice(1), true) });
+abrirPestana(location.hash.slice(1), true);   /* de entrada (antes de cargar los datos): la pestaña de la URL */
+/* Línea de síntesis de una pestaña: el hallazgo principal en una frase; mal=true la pinta en rojo */
 function sintesis(id, texto, mal) { var p = $("#sin-" + id); if (p) { p.textContent = texto; p.classList.toggle("mal", !!mal) } }
-/* Abre una sección y se desplaza hasta ella */
-function irA(id) { plegar(id, true); $("#" + id).scrollIntoView({ behavior: "smooth" }) }
+/* Abre una pestaña (la usan el calendario y otros botones) */
+function irA(id) { abrirPestana(id) }
 
 /* ---------- RESUMEN ---------- */
 /* Hallazgo de la actividad observada (mismo criterio en el PDF: reporte_pdf.titulo_actividad) */
@@ -1458,18 +1442,18 @@ function modoSinDatos(p) {
   $("#clima-periodo").classList.add("hide");
   /* Sin calendario, las observaciones se anotan y consultan desde los botones de esta tarjeta (mismas ventanas).
      NOTA: formObs propone la fecha de hoy con toISOString() (UTC): después de las 6:00 p. m. de Costa Rica sería el día siguiente. */
-  $("#imagenes").insertAdjacentHTML("beforebegin", '<div class="card sec"><span class="badge b-n">Sin análisis de IA</span><h2 style="margin-top:8px">' + esc(p.nombre) +
+  $("#imagenes").insertAdjacentHTML("afterbegin", '<div class="card sec"><span class="badge b-n">Sin análisis de IA</span><h2 style="margin-top:8px">' + esc(p.nombre) +
     '</h2><p class="mu" style="margin:0">Esta obra aún no tiene registro diario de avance. Puede revisar las imágenes que envíe su cámara, registrar observaciones y consultar el clima real.</p>' +
     '<p class="fila" style="margin:12px 0 0"><button id="nueva-obs2">Nueva observación</button><button id="ver-obs2">Observaciones</button></p></div>');
-  $("#imagenes").parentNode.insertBefore($("#bandeja"), $("#imagenes")); pintarBandeja();
+  $("#imagenes").insertBefore($("#bandeja"), $("#imagenes").children[1]); pintarBandeja();
   $("#nueva-obs2").onclick = function () { formObs({}) };
   $("#ver-obs2").onclick = function () { listaObs() };
-  plegar("imagenes", true); $("#img-todas").open = true;  /* sin registro diario, las imágenes son el contenido principal */
+  /* Sin registro diario, Imágenes pasa a ser la primera pestaña (con la tarjeta de arriba y la bandeja de alertas) */
+  abrirPestana(location.hash.slice(1), true); $("#img-todas").open = true;
   sintesis("calendario", ""); sintesis("registros", "");
   return api(A("/imagenes?n=24")).then(function (l) {
     S.imagenes = l; pintarImagenes();
     if (!l.length) $("#galeria").innerHTML = '<p class="vacio-msg">Todavía no se han recibido imágenes de la cámara.</p>';
-    seguirScroll();
     return Promise.all([cargarObs(), cargarClimaReal(), cargarEmpresa(), cargarContratacion(), cargarCamara(), cargarAntesDespues(7)]);
   });
 }
@@ -1494,17 +1478,11 @@ api("/api/yo").then(function (yo) {
     S.mes = mesInicial();
     pintarResumen(); pintarImagenes(); pintarClima(); pintarCalendario(); pintarRegistros();
     verDia(diaInicial(), false);  /* el detalle arranca con el último día con fotos del mes mostrado */
-    seguirScroll();
-    /* Enlaces del Home como /proyecto?p=P-001#camara: se abre la sección (si es plegable) y se salta a ella una vez
-       pintado el contenido. #observaciones (aviso "sin resolver" del Home) lleva al calendario y, cuando llegan las
-       observaciones, abre la lista filtrada por "sin resolver". */
-    var h = location.hash;
-    if (h) {
-      var t = $(h === "#observaciones" ? "#calendario" : h);
-      if (t) { if (t.closest(".plegable")) plegar(t.closest(".plegable").id, true); t.scrollIntoView() }
-    }
+    /* Ya pintado el contenido: se ubican los gráficos de la pestaña abierta (la de la URL, p. ej. #camara).
+       #observaciones (aviso "sin resolver" del Home) abre el calendario y, cuando llegan, la lista de las sin resolver. */
+    var h = location.hash; abrirPestana(pestanaActual, true);
     return Promise.all([cargarObs().then(function () { if (h === "#observaciones") listaObs(null, "abiertas") }), cargarSuscripciones(), cargarClimaReal(), cargarEmpresa(), cargarContratacion(), cargarValidacion(), cargarAntesDespues(7),
-      cargarCamara().then(function () { if (h === "#camara") $("#camara").scrollIntoView() })]);   /* llega tarde: se vuelve a ubicar */
+      cargarCamara().then(function () { if (pestanaActual === "camara") AL_ABRIR.camara() })]);   /* llega tarde: se vuelve a ubicar */
   });
 }).catch(function (e) { if (e.message !== "sesion") toast("Error al cargar el panel: " + e.message) });
 </script>

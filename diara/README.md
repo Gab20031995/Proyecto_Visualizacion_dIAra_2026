@@ -37,7 +37,7 @@ también `$env:SECRET_KEY`; si no, las sesiones se cierran cada vez que se reini
       login.html            Acceso (redirige a /admin o /auditor según el rol)
       admin.html            Administración (Home del admin): resumen, seguimiento, proyectos, auditores, reportes, clima
       auditor.html          Home del auditor: resumen y tarjetas de sus proyectos asignados
-      proyecto.html         Panel de un proyecto: Resumen abierto y secciones plegables (Imágenes, Cámara,
+      proyecto.html         Panel de un proyecto en pestañas independientes (Resumen, Imágenes, Cámara,
                             Empresa ejecutora, Contratación, Clima, Calendario y observaciones, Registros)
       contratista.html      Empresa ejecutora: Home de sus proyectos y carga de cronograma, bitácora y costos
       assets/css/           base.css (todo el sitio), landing.css, panel.css (admin y auditor)
@@ -576,6 +576,10 @@ reducen a 960 px y se vuelven a codificar, lo que elimina los metadatos (EXIF, G
   navegador recuerda cuáles dejó abiertas (`localStorage`, clave `diara.secciones`). Los enlaces internos (menú,
   «Ver en Cámara →», evidencia) abren la sección de destino. La tira de últimas fotos y el antes/después pasaron a
   Imágenes.
+  **Actualización (09/12/2026):** a pedido del usuario, las secciones dejaron de ser plegables en una página con scroll
+  y pasaron a ser **pestañas independientes** (una a la vez, como Administración): el menú de arriba cambia de pestaña,
+  el id va en la URL (`/proyecto?p=P-001#camara`) para que recargar o «Atrás» la respeten, y la línea de síntesis
+  queda bajo el título de cada pestaña. Ya no se usa `diara.secciones`.
 - **Sin aportes ciudadanos**: el cliente no quiere auditoría ciudadana en esta etapa. Se quitaron el formulario de la
   portada, la lista pública, la moderación en el panel, los indicadores «Aportes por revisar» y la sección del PDF.
   Se conserva la **suscripción a avisos**; el Resumen dice cuántas personas la pidieron (`GET /api/auditor/{id}/suscripciones`).
