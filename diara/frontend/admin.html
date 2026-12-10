@@ -71,7 +71,7 @@ pre.ej{background:var(--bg);border:1px solid var(--bd);border-radius:var(--radio
 .zona-lienzo{position:relative;line-height:0;user-select:none}.zona-lienzo img{width:100%;border-radius:var(--radio)}
 .zona-lienzo svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 .z-ok{fill:none;stroke:#22c55e;stroke-width:3}.z-fuera{fill:none;stroke:#9ca3af;stroke-width:2;stroke-dasharray:6 4}
-.z-pol{fill:#0b5cab33;stroke:#0b5cab;stroke-width:3}.z-pto{fill:#fff;stroke:#0b5cab;stroke-width:2}   /* texto de las sugerencias del formulario de la obra */
+.z-pol{fill:#384a9933;stroke:#384a99;stroke-width:3}.z-pto{fill:#fff;stroke:#384a99;stroke-width:2}   /* texto de las sugerencias del formulario de la obra */
 /* VIS-05: barra pequeña en celda (escala 0-100 %) con marca opcional (lo planificado o el umbral) */
 .mb{display:inline-flex;position:relative;width:70px;height:8px;border-radius:99px;background:var(--bd);overflow:visible;vertical-align:middle;margin-right:6px}
 .mb i{display:block;height:100%}.mb i:first-child{border-radius:99px 0 0 99px}
@@ -673,10 +673,15 @@ $("#carga-k").onclick = function () {
   abrirModal('<h2>Datos de contratación</h2><p class="mu" style="margin-top:0">Contratista, ofertas, montos y fechas de cada obra según las fuentes oficiales ' +
     '(E-PROERI, SICOP, MEP, CONAVI). Use la plantilla: una fila por obra y procedimiento, identificada por el <b>ID del proyecto</b> en dIAra (nunca por el nombre). ' +
     'Si una fila tiene un error no se guarda nada y se indica cuál. Lo cargado queda <b>propuesto</b>: se revisa y se marca verificado en la sección «Contratación» de cada obra.</p>' +
+    /* Acceso directo a la consulta de la fuente oficial (la misma ventana que el botón «Fuente oficial» de cada obra) */
+    '<div class="card" style="margin:0 0 12px"><b>Buscar en la fuente oficial de PROERI</b><p class="mu" style="margin:2px 0 8px">Trae los datos de una obra desde E-Reporting para revisarlos antes de cargarlos.</p>' +
+    '<div class="fila"><select id="k-obra" style="flex:1">' + S.proyectos.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.id + " · " + x.nombre) + "</option>" }).join("") +
+    '</select><button type="button" class="pri" id="k-fuente">Buscar</button></div></div>' +
     '<p><a class="btn sm" href="/api/admin/contrataciones/plantilla.csv">Descargar plantilla (CSV)</a></p>' +
     '<form id="f-k"><label for="k-arch">Archivo (CSV o Excel)</label><input id="k-arch" type="file" accept=".csv,.xlsx,.xls" required>' +
     '<p class="err" id="k-err" role="alert"></p><div id="k-res"></div>' +
     '<p class="fila" style="margin:12px 0 0"><button class="pri" id="k-btn">Cargar</button><button type="button" data-cerrar>Cerrar</button></p></form>', true);
+  $("#k-fuente").onclick = function () { modalFuente($("#k-obra").value) };
   $("#f-k").onsubmit = function (ev) {
     ev.preventDefault();
     var a = $("#k-arch").files[0], b = $("#k-btn"); if (!a) return;

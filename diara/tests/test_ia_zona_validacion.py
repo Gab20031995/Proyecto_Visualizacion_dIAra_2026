@@ -101,3 +101,18 @@ def test_una_persona_marcada_dos_veces_cuenta_una():
              dict(clase="persona", conf=0.6, caja=[100, 100, 130, 180])]
     assert zona.contar(cajas, 1600, 1200, None) == (2, 0)
     assert [d["conf"] for d in zona.sin_duplicados(cajas)] == [0.6, 0.413]   # queda la de mayor confianza
+
+
+def test_detector_combina_los_dos_modelos(monkeypatch):
+    """Maquinaria = unión de YOLO11 (COCO) y YOLO-World: lo que ve uno solo cuenta, y la misma máquina vista por los
+    dos (cajas superpuestas) cuenta una vez. Modelos simulados: no hace falta PyTorch."""
+    coco = [dict(clase="persona", conf=0.5, caja=[0, 0, 10, 30]), dict(clase="vehiculo", conf=0.4, caja=[100, 100, 200, 160]),
+            dict(clase="vehiculo", conf=0.3, caja=[500, 500, 600, 560])]            # compactadora: solo la ve COCO
+    mundo = [dict(clase="vehiculo", tipo="truck", conf=0.6, caja=[102, 101, 201, 161]),   # la misma de COCO
+             dict(clase="vehiculo", tipo="telehandler", conf=0.21, caja=[300, 300, 420, 380])]  # solo YOLO-World
+    monkeypatch.setattr(actividad, "_preparada", lambda ruta: None)
+    monkeypatch.setattr(actividad, "detectar_personas", lambda m, im: coco)
+    monkeypatch.setattr(actividad, "detectar_maquinaria", lambda m, ruta: mundo)
+    dets = actividad.detectar((None, None), "foto.jpg")
+    assert zona.contar(dets, 1000, 1000, None) == (1, 3)
+    assert {d.get("tipo") for d in dets if d["clase"] == "vehiculo"} == {"truck", "telehandler", None}

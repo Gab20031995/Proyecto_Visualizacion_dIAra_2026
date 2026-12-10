@@ -145,13 +145,26 @@ de la misma función, así nunca se contradicen:
   (`--al-t`, `--wa-t`, `--ok-t`, `--cl-t` en `base.css`) con razón ≥ 4,5 en modo claro y oscuro; antes las
   etiquetas daban entre 1,95 (ámbar) y 3,38 (rojo). Barras y gráficos siguen con los colores de relleno.
 
+## Identidad visual: estilo de la CGR (dic. 2026)
+Todas las vistas usan el lenguaje visual del sitio de la Contraloría (www.cgr.go.cr), tomado de su hoja de estilos:
+azul marino `#384A99` como color principal, fondos `#F5F7FA`, tipografías Rubik (títulos) e Inter Tight (texto),
+tarjetas con 10 px de radio y sombra suave, botones en píldora, franja superior de accesos rápidos y pie en azul
+marino. Todo está en las variables de `frontend/assets/css/base.css`; `landing.css` y `panel.css` solo las usan.
+- **Marca:** dIAra conserva su propio logo; no se usan el logo ni las imágenes de la CGR. La portada y el pie dicen
+  que es un **prototipo académico, no un sitio oficial**.
+- **Lo que no se copió:** el celeste de los botones de la CGR (`#3AA3FF`) con texto blanco tiene contraste 2,7:1
+  (WCAG pide 4,5:1); en dIAra queda solo como acento decorativo. El modo oscuro (la CGR no tiene) se deriva del mismo
+  azul aclarado (`#9AA8E8`, 7,5:1 sobre el fondo oscuro).
+- **UX:** en el detalle de la obra, las secciones cerradas son tarjetas con la flecha en un círculo; en el celular el
+  encabezado del panel entra en una sola fila.
+
 ## Análisis de la IA: zona de la obra, antes y después, validación
 - **Zona de la obra** (Administración → Proyectos → «Zona de la obra»; `src/ia/zona.py`): sobre una foto reciente se
   marca con clics el área de la obra. La IA solo cuenta personas y vehículos cuyo punto de apoyo (centro del borde
   inferior de la caja) cae adentro: así no cuenta el tránsito (en el Puente, 3187 de 3250 fotos tenían «vehículos»).
   Al guardar se recalculan los conteos de todas las fotos desde las cajas guardadas (sin volver a correr el detector)
-  y se vuelve a publicar la obra; es reversible («Toda la foto»). El panel dice «Vehículos» (no «Maquinaria»): el
-  detector reconoce autos, buses y camiones, no maquinaria de obra.
+  y se vuelve a publicar la obra; es reversible («Toda la foto»). El panel dice «Maquinaria o vehículos»: desde
+  dic. 2026 el detector combina YOLO11 (autos, buses, camiones) y YOLO-World (maquinaria de obra).
 - **Antes y después** (panel → Resumen; `src/antes_despues.py`): dos fotos a la misma hora separadas por 1 semana,
   1 mes o desde el inicio (±3 días de tolerancia). Evidencia de avance que no depende de la IA.
 - **Validación de detecciones** (visor de fotos → «¿La detección de la IA es correcta?»; `src/validacion_ia.py`):
@@ -372,8 +385,15 @@ Sobre las fotos aptas del ETL. Tablas propias (`ia_actividad`): **no cambia el p
     python backend/ia_actividad.py analizar     # ~0,8 s por foto en CPU; se puede cortar y retomar
     python backend/ia_actividad.py resumen      # actividad_fotos.csv, actividad_diaria.csv (data/etl/P-001/)
 
-- **Detección**: YOLO11-s preentrenado (COCO), personas y vehículos, con realce de contraste. Pesos en
-  `data/ia/modelos/`. Parámetros en `config.IA`.
+- **Detección**: dos modelos preentrenados, combinados. YOLO11-s (COCO, con realce de contraste) detecta personas,
+  autos, buses y camiones; YOLO-World (`yolov8s-worldv2`, busca por nombre: excavadora, manipuladora telescópica, grúa,
+  retroexcavadora, mezcladora, volqueta...) detecta maquinaria de obra. Una foto tiene «maquinaria o vehículos» si
+  cualquiera de los dos la ve; la misma máquina vista por los dos cuenta una vez. Pesos en `data/ia/modelos/`;
+  parámetros en `config.IA`. YOLO-World necesita CLIP (`requirements-ia.txt`).
+- **Cambio de dic. 2026**: el modelo no veía la manipuladora telescópica de Limoncito. Se reprocesaron las 7354 fotos
+  con YOLO-World y se compararon: solo combinar no pierde aciertos (YOLO-World no ve una compactadora que COCO sí).
+  Fotos con maquinaria o vehículos: Limoncito 824 → 1231 (119 días), Puente 3187 → 3230, Ticabán 0 → 1. Las personas
+  no cambian (se cuentan sin cajas repetidas).
 - **Índice de cambio**: % de píxeles que cambian respecto de la foto anterior del mismo día. Es una señal de apoyo
   (también la mueven sombras, nubes y cambios de color de la cámara).
 - **Cruce con la lluvia**: por día, actividad en jornada (07:00–17:00) frente a la lluvia de la jornada; correlación

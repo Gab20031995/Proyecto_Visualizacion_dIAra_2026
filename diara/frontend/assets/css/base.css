@@ -1,59 +1,75 @@
 /* Estilos compartidos por todas las páginas de dIAra
    Se carga primero en todas las páginas; luego cada una agrega landing.css (sitio público) o panel.css (paneles).
    Sin frameworks: CSS propio, con variables (custom properties) para los colores.
-   Lenguaje visual común (rediseño nov. 2026, el mismo de la landing): institucional con toques editoriales.
-     - Títulos (h1, h2) en serifa (--serif, fuentes del sistema); el resto en sans-serif.
-     - Esquinas casi rectas (--radio, 4 px) en tarjetas, botones y campos; las etiquetas de estado siguen redondeadas.
-     - Un solo color de acento (--pr), sin emojis decorativos: si un ícono lleva información, va como texto o un punto
-       de color (.pto). Así el sitio público y los paneles de la CGR se ven como un mismo sistema. */
+   Lenguaje visual (dic. 2026): tomado del sitio de la Contraloría General de la República (www.cgr.go.cr), para que
+   dIAra se vea como parte de la familia de la CGR, pero con su propia marca (no usa el logo ni las imágenes de la CGR).
+     - Colores: azul marino institucional #384A99 (el del logo de la CGR) como color principal, fondos gris azulado
+       #F5F7FA y verde #279E64. El celeste de los botones de la CGR (#3AA3FF) NO se usa con texto blanco: su contraste
+       es 2,7:1 (WCAG pide 4,5:1); queda solo como acento decorativo (--ac).
+     - Tipografías de la CGR (Google Fonts): Rubik en los títulos (--fuente-tit) e Inter Tight en el texto.
+     - Formas de la CGR: tarjetas con esquinas de 10 px y sombra suave, botones en forma de píldora.
+     - Sin emojis decorativos: si un ícono lleva información, va como texto o un punto de color (.pto). */
+@import url("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Rubik:wght@500;600;700&display=swap");
 
 /* ---------- Colores (tokens) ----------
    --bg fondo · --card tarjetas · --tx texto · --mu texto secundario · --bd bordes · --pr color principal
    --prt principal tenue · --ok verde · --al rojo (alerta) · --cl azul (lluvia) · --wa ámbar · --btx texto sobre --pr
-   Modo oscuro: se aplica según la preferencia del sistema, salvo que la página fuerce data-theme="light" o "dark". */
-:root{--serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;--radio:4px;--bg:#f4f6f8;--card:#fff;--tx:#14202b;--mu:#5b6b7a;--bd:#dde3e9;--pr:#0b5cab;--prt:#e6f0fa;--ok:#2e9e5b;--al:#d64545;--cl:#2f7fd1;--wa:#e0a100;--btx:#fff;
+   --ac acento decorativo (celeste CGR, nunca para texto) · --sombra sombra de las tarjetas
+   Modo oscuro: se aplica según la preferencia del sistema, salvo que la página fuerce data-theme="light" o "dark".
+   La CGR no tiene modo oscuro: se deriva del mismo azul, aclarado para que contraste sobre fondo oscuro. */
+:root{--fuente-tit:"Rubik","Inter Tight",system-ui,sans-serif;--radio:10px;--pildora:30px;--bg:#f5f7fa;--card:#fff;--tx:#24262b;--mu:#5c6370;--bd:#e1e3e6;--bdc:#c9ced6;--pr:#384a99;--prd:#13287d;--prt:#eaedf7;--ac:#3aa3ff;--ok:#279e64;--al:#d64545;--cl:#2f7fd1;--wa:#e0a100;--btx:#fff;
+  --sombra:0 2px 12px rgba(19,40,125,.07);
   /* Texto en colores del semáforo (contraste WCAG >= 4,5, revisado con la fórmula de WhoCanUse): los rellenos usan
      --al/--wa/--ok/--cl; el texto chico, estos tonos más oscuros del mismo matiz */
   --al-t:#bc2929;--wa-t:#8a6300;--ok-t:#227543;--cl-t:#2566a9;
   box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f161d;--card:#18222c;--tx:#e8eef3;--mu:#93a4b3;--bd:#2a3744;--pr:#5aa3ea;--prt:#1b2d41;--btx:#071522;--al-t:#e17777;--wa-t:#e0a100;--ok-t:#34b468;--cl-t:#64a0dd;}}
-:root[data-theme="dark"]{--bg:#0f161d;--card:#18222c;--tx:#e8eef3;--mu:#93a4b3;--bd:#2a3744;--pr:#5aa3ea;--prt:#1b2d41;--btx:#071522;--al-t:#e17777;--wa-t:#e0a100;--ok-t:#34b468;--cl-t:#64a0dd;}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a2a;--card:#1b2233;--tx:#e9ecf3;--mu:#a3acc0;--bd:#2c3550;--bdc:#3a4566;--pr:#9aa8e8;--prd:#c3ccf3;--prt:#252f4d;--btx:#0d1430;--sombra:0 2px 12px rgba(0,0,0,.25);--al-t:#e17777;--wa-t:#e0a100;--ok-t:#34b468;--cl-t:#64a0dd;}}
+:root[data-theme="dark"]{--bg:#141a2a;--card:#1b2233;--tx:#e9ecf3;--mu:#a3acc0;--bd:#2c3550;--bdc:#3a4566;--pr:#9aa8e8;--prd:#c3ccf3;--prt:#252f4d;--btx:#0d1430;--sombra:0 2px 12px rgba(0,0,0,.25);--al-t:#e17777;--wa-t:#e0a100;--ok-t:#34b468;--cl-t:#64a0dd;}
 
 /* ---------- Base ---------- */
 html{scroll-padding-top:calc(70px + env(safe-area-inset-top,0px));scroll-behavior:smooth} /* los anclas (#seccion) no quedan bajo el encabezado fijo */
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.55 "Inter Tight",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 /* Celulares con muesca: franja del color del encabezado en la zona segura superior */
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--card);z-index:30}
 :focus-visible{outline:2px solid var(--pr);outline-offset:2px} /* foco visible al navegar con teclado (accesibilidad) */
 
 /* ---------- Encabezado y navegación ---------- */
-header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--card);border-bottom:1px solid var(--bd);display:flex;gap:12px;align-items:center;padding:10px 16px;flex-wrap:wrap}
-.logo{font-weight:800;font-size:20px;color:var(--pr);text-decoration:none}.logo span{color:var(--tx)}
+/* Como el sitio de la CGR: encabezado blanco con una línea fina de acento arriba (azul marino a celeste) y sombra suave */
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--card);border-bottom:1px solid var(--bd);box-shadow:var(--sombra);display:flex;gap:12px;align-items:center;padding:12px 20px;flex-wrap:wrap;
+  border-top:3px solid var(--pr);border-image:linear-gradient(90deg,var(--prd),var(--pr) 60%,var(--ac)) 1 0 0 0}
+.logo{font:700 24px/1 var(--fuente-tit);color:var(--pr);text-decoration:none;letter-spacing:-.01em}.logo span{color:var(--tx)}
 .grow{flex:1} /* separador flexible: empuja lo siguiente a la derecha */
 /* Navegación de texto: la opción activa se subraya con el color principal (como el menú de secciones de los paneles) */
 nav{display:flex;gap:2px;overflow-x:auto;max-width:100%}
-nav a{color:var(--mu);text-decoration:none;padding:7px 10px;white-space:nowrap;border-bottom:2px solid transparent}nav a:hover{color:var(--tx)}
+nav a{color:var(--tx);text-decoration:none;padding:8px 12px;white-space:nowrap;border-bottom:3px solid transparent;font-weight:500}nav a:hover{color:var(--pr)}
 nav a.on{color:var(--pr);border-bottom-color:var(--pr);font-weight:600}
 
 /* ---------- Estructura y utilidades ---------- */
-main{max-width:1200px;margin:0 auto;padding:16px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:var(--radio);padding:16px}
+main{max-width:1200px;margin:0 auto;padding:20px 16px}
+/* Tarjetas como las de la CGR: blancas, esquinas de 10 px, borde muy tenue y sombra suave */
+.card{background:var(--card);border:1px solid var(--bd);border-radius:var(--radio);padding:18px;box-shadow:var(--sombra)}
 h1{margin:0 0 8px}h2{margin:0 0 8px;font-size:18px}h3{margin:0 0 6px;font-size:15px}
-h1,h2{font-family:var(--serif);font-weight:600;letter-spacing:-.005em}   /* títulos editoriales; h3 y el texto de la interfaz en sans */
+h1,h2{font-family:var(--fuente-tit);font-weight:600;letter-spacing:-.01em;color:var(--tx)}   /* títulos en Rubik (CGR); h3 y la interfaz en Inter Tight */
+h1{font-weight:700}
+a{color:var(--pr)}
 .mu{color:var(--mu);font-size:13px}   /* texto secundario */
 .sec{margin-top:16px}.sec>h2{font-size:24px;margin:0 0 4px}
 .hide{display:none!important}           /* JS oculta/muestra elementos con esta clase */
 .chip{background:var(--prt);color:var(--pr);padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600;display:inline-block}
 
 /* ---------- Formularios y botones ---------- */
-input,select,textarea{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:var(--radio);padding:9px 12px;width:100%}
+input,select,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bdc);border-radius:8px;padding:9px 12px;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--pr);box-shadow:0 0 0 3px var(--prt);outline:none}
 textarea{resize:vertical;min-height:84px}
 label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
-button,.btn{font:inherit;cursor:pointer;border-radius:var(--radio);border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:9px 14px;text-decoration:none;display:inline-block}
+/* Botones en píldora, como los de la CGR; el secundario con borde del color principal */
+button,.btn{font:inherit;font-weight:500;cursor:pointer;border-radius:var(--pildora);border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:9px 18px;text-decoration:none;display:inline-block;transition:background .15s,border-color .15s,box-shadow .15s}
+button:hover:not(:disabled),.btn:hover{border-color:var(--pr);color:var(--pr)}
 button:disabled{opacity:.5;cursor:not-allowed}
-.pri{background:var(--pr);color:var(--btx);border-color:var(--pr);font-weight:600} /* botón principal */
-.sm{padding:5px 10px;font-size:13px}                                                  /* botón pequeño */
+.pri{background:var(--pr);color:var(--btx);border-color:var(--pr);font-weight:600;box-shadow:0 3px 10px rgba(56,74,153,.25)} /* botón principal */
+.pri:hover:not(:disabled),.btn.pri:hover{background:var(--prd);border-color:var(--prd);color:var(--btx)}
+.sm{padding:5px 12px;font-size:13px}                                                  /* botón pequeño */
 
 /* ---------- Etiquetas de estado (badges) ----------
    b-r rojo (alerta/atraso) · b-o ámbar (revisar) · b-g verde (bien) · b-b azul (lluvia/info) · b-n neutro */

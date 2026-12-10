@@ -163,7 +163,10 @@ IA = {"modelo": DATA_DIR / "ia" / "modelos" / "yolo11s.pt",  # YOLO11-s preentre
       "imgsz": 1280,                    # resolución de inferencia: las personas en estas fotos miden 20-60 px
       "confianza": 0.25,                # puntaje mínimo de una detección
       "iou": 0.5,                       # dos cajas de la misma clase que se superponen más que esto son el mismo objeto
-      "clases": {0: "persona"},         # COCO: de YOLO11 solo se toman las personas (person)
+      # COCO: personas (person) y vehículos comunes (car, bus, truck). Se COMBINA con YOLO-World (abajo): en Limoncito
+      # YOLO11 veía una compactadora y otra máquina que YOLO-World no, y YOLO-World la manipuladora y la retroexcavadora
+      # que YOLO11 no. Una foto tiene maquinaria o vehículos si cualquiera de los dos la ve (sin contar dos veces lo mismo).
+      "clases": {0: "persona", 2: "vehiculo", 5: "vehiculo", 7: "vehiculo"},
       # Maquinaria y vehículos (dic. 2026): COCO no tiene maquinaria de obra y el modelo no veía la manipuladora
       # telescópica, la retroexcavadora ni la mezcladora de Limoncito. YOLO-World (vocabulario abierto, gratuito y
       # local) las busca por nombre. Probado en 41 fotos (docs: README, «Detección de maquinaria»). Necesita CLIP

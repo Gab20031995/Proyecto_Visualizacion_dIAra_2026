@@ -58,15 +58,24 @@
 /* Secciones plegables: el título es un botón con flecha y debajo va una línea de síntesis (el hallazgo principal).
    Cerrada, la sección solo muestra eso; la descripción larga (.desc) aparece al abrirla. */
 .cuerpo[hidden]{display:none!important}
-.plegable>.tit h2 .pliegue{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:12px}
+.plegable>.tit h2 .pliegue{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:14px}
 .plegable>.tit h2 .pliegue:hover{color:var(--pr)}
-.pliegue::after{content:"";flex:none;width:9px;height:9px;border-right:2.5px solid var(--mu);border-bottom:2.5px solid var(--mu);transform:translateY(-4px) rotate(45deg);transition:transform .15s}
-.pliegue[aria-expanded="true"]::after{transform:translateY(2px) rotate(-135deg)}
+/* Flecha dentro de un círculo (como los controles del sitio de la CGR): deja claro que la sección se abre */
+.pliegue::after{content:"";flex:none;width:30px;height:30px;border-radius:50%;background:var(--prt) no-repeat center/14px
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 5l5 5 5-5' fill='none' stroke='%23384a99' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");transition:transform .2s}
+.pliegue[aria-expanded="true"]::after{transform:rotate(180deg)}
+/* Modo oscuro: la flecha en el azul aclarado (--pr oscuro), si no, no se ve sobre el círculo */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pliegue::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 5l5 5 5-5' fill='none' stroke='%239aa8e8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}}
+:root[data-theme="dark"] .pliegue::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 5l5 5 5-5' fill='none' stroke='%239aa8e8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+/* Cerrada, cada sección es una tarjeta (blanca, sombra suave, filete azul a la izquierda): se lee como un índice de
+   lo que hay para abrir. Abierta, vuelve a ser una sección de página, para no meter tarjetas dentro de una tarjeta. */
+.bloque.plegable:not(.abierta){background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--pr);border-radius:var(--radio);box-shadow:var(--sombra);padding:16px 20px;margin-top:12px}
+.bloque.plegable:not(.abierta) .tit h2{font-size:21px}
+.bloque.plegable:not(.abierta):hover{box-shadow:0 6px 20px rgba(19,40,125,.12)}
 .pliegue:focus-visible{outline:2px solid var(--pr);outline-offset:4px;border-radius:4px}
 .sintesis{margin:4px 0 0;font-size:15px;cursor:pointer}.sintesis.mal{color:var(--al-t)}
 .plegable:not(.abierta)>.tit .desc{display:none}
 .plegable:not(.abierta)>.tit{margin-bottom:0}
-.plegable:not(.abierta){padding-bottom:14px}
 .pista{margin:14px 0 0;font-size:13.5px}
 /* Calendario de un mes con navegación */
 .cal-nav{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
@@ -125,7 +134,7 @@ tr.contradice td{background:#d645450f}
 /* Salud de la cámara: mapa de calor día x hora (SVG; se desplaza en horizontal si hay muchos días) */
 .cam-graf{display:flex}.cam-eje{flex:none}.cam-eje text{font-size:10px;fill:var(--mu)}
 .cam-mapa{overflow-x:auto;padding-bottom:4px;flex:1;min-width:0}.cam-mapa svg{display:block}
-.cam-mapa .dia-hit{cursor:pointer}.cam-mapa .dia-hit:hover{fill:#0b5cab14}
+.cam-mapa .dia-hit{cursor:pointer}.cam-mapa .dia-hit:hover{fill:#384a9914}
 .cam-mapa .sel{fill:none;stroke:var(--tx);stroke-width:1.5}.cam-mapa .esp{stroke:var(--tx);stroke-width:1.2}
 .cam-dia{border-top:1px solid var(--bd);margin-top:10px;padding-top:10px}
 .cam-dia .tira{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin-top:8px}
@@ -146,7 +155,7 @@ tr.contradice td{background:#d645450f}
 .proc{border-top:1px solid var(--bd);padding:16px 0}.proc:first-child{border-top:0;padding-top:0}
 .proc .datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 18px;margin:12px 0}
 .proc .datos div span{display:block;font-size:12px;color:var(--mu)}
-.proc .datos b{font-family:var(--serif);font-weight:600;font-variant-numeric:tabular-nums}
+.proc .datos b{font-family:var(--fuente-tit);font-weight:600;font-variant-numeric:tabular-nums}
 .linea-t{position:relative;height:74px;margin:8px 10px 4px}
 .linea-t .eje{position:absolute;left:0;right:0;top:36px;border-top:2px solid var(--bd)}
 .linea-t .plazo{position:absolute;top:34px;height:6px;background:var(--prt);border-radius:3px}

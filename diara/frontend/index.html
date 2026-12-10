@@ -25,6 +25,13 @@
 <link rel="stylesheet" href="assets/css/landing.css">
 </head>
 <body class="landing">
+<!-- Franja superior con accesos rápidos, como la del sitio de la CGR. Lleva el aviso de que dIAra es un prototipo:
+     usa el estilo visual de la CGR, pero NO es un sitio oficial (no usa su logo). -->
+<div class="franja-sup">
+  <p class="aviso-proto"><b>Prototipo académico</b> de apoyo a la fiscalización de la CGR · no es un sitio oficial</p>
+  <a href="#participar"><b>¡Suscríbase!</b> Avisos de una obra</a>
+  <a href="login.html"><b>Funcionarios:</b> acceso al panel</a>
+</div>
 <header>
   <a class="logo" href="#inicio">d<span>IA</span>ra</a>
   <nav aria-label="Secciones">
@@ -35,14 +42,14 @@
     <input id="q" placeholder="Buscar obra, cantón o provincia" autocomplete="off" aria-label="Buscar obras">
     <div class="dd" id="dd"></div>
   </div>
-  <a class="acceso" id="ir-login" href="login.html">Acceso CGR</a>
+  <a class="acceso btn pri" id="ir-login" href="login.html">Acceso funcionarios</a>
 </header>
 
 <main>
   <!-- PORTADA: la pregunta, qué es dIAra en dos frases y las cifras que sostienen la promesa -->
   <section class="portada" id="inicio">
     <div class="portada-texto">
-      <p class="antetitulo">Contraloría General de la República · Costa Rica</p>
+      <p class="antetitulo">Fiscalización de obra pública · Costa Rica</p>
       <h1>¿Va la obra como se planificó?</h1>
       <p class="entrada">dIAra instala una cámara solar en obras públicas y usa inteligencia artificial para registrar, día a día, lo que pasa en el sitio. Esa información está abierta: cualquier persona puede seguir la obra de su comunidad y contar lo que ve.</p>
       <p class="acciones"><a class="btn pri" href="#proyectos">Buscar mi obra</a> <a class="btn" href="#relato">Ver cómo se ve una obra</a></p>
@@ -85,7 +92,7 @@
   </section>
 
   <!-- CÓMO FUNCIONA: proceso en cuatro pasos y, aparte, lo que la IA no puede hacer -->
-  <section class="bloque" id="como-funciona">
+  <section class="bloque alt" id="como-funciona">
     <div class="bloque-cab aparece">
       <p class="antetitulo">El sistema</p>
       <h2>Cómo funciona</h2>
@@ -122,7 +129,7 @@
   </section>
 
   <!-- OBRAS: tarjetas con la última foto pública y el time-lapse del último día (landing.js) -->
-  <section class="bloque" id="proyectos">
+  <section class="bloque alt" id="proyectos">
     <div class="bloque-cab aparece">
       <p class="antetitulo">Obras monitoreadas</p>
       <h2>Las obras</h2>
@@ -158,9 +165,18 @@
   </section>
 </main>
 
-<footer>
-  <p>dIAra es un apoyo a la fiscalización de la Contraloría General de la República. Que la cámara no detecte actividad no prueba que no la haya.</p>
-  <p><a href="login.html" id="ir-login2">Acceso para fiscalizadores de la Contraloría</a></p>
+<!-- Pie en azul marino y en columnas, como el del sitio de la CGR -->
+<footer class="pie">
+  <div class="pie-cols">
+    <div><p class="pie-logo">d<span>IA</span>ra</p>
+      <p>Dispositivo de IA para reconocimientos y alertas: cámaras solares de bajo costo para seguir las obras públicas día a día.</p></div>
+    <div><p class="pie-tit">En este sitio</p>
+      <p><a href="#relato">Una obra, foto a foto</a></p><p><a href="#como-funciona">Cómo funciona</a></p>
+      <p><a href="#proyectos">Las obras</a></p><p><a href="#participar">Recibir avisos</a></p></div>
+    <div><p class="pie-tit">Funcionarios</p>
+      <p><a href="login.html" id="ir-login2">Acceso para fiscalizadores y empresas</a></p></div>
+  </div>
+  <p class="pie-aviso">dIAra es un prototipo académico de apoyo a la fiscalización de la Contraloría General de la República; no es un sitio oficial. Que la cámara no detecte actividad no prueba que no la haya.</p>
 </footer>
 
 <!-- Ventana de detalle de obra y aviso flotante (los usa landing.js); los scripts van al final para que el HTML ya exista -->

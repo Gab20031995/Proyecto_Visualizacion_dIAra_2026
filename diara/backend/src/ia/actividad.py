@@ -54,7 +54,8 @@ def _preparada(ruta):
     return ImageOps.autocontrast(Image.open(DATA_DIR / ruta).convert("RGB"), cutoff=1)
 
 def detectar_personas(modelo, imagen):
-    """Personas con YOLO11 (imagen con contraste realzado): [{clase: "persona", conf, caja [x1,y1,x2,y2]}]."""
+    """Personas y vehículos comunes con YOLO11 (imagen con contraste realzado), según config.IA["clases"]:
+    [{clase: "persona" | "vehiculo", conf, caja [x1,y1,x2,y2]}]."""
     r = modelo.predict(imagen, imgsz=IA["imgsz"], conf=IA["confianza"], iou=IA["iou"], classes=list(IA["clases"]), verbose=False)[0]
     return [dict(clase=IA["clases"][int(k)], conf=round(s, 3), caja=[round(v) for v in b])
             for b, s, k in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist(), r.boxes.cls.tolist())]
@@ -67,8 +68,10 @@ def detectar_maquinaria(mundo, ruta):
             for b, s, k in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist(), r.boxes.cls.tolist())]
 
 def detectar(modelos, ruta):
-    """Personas + maquinaria y vehículos de una foto curada (ruta relativa a data/)."""
-    return detectar_personas(modelos[0], _preparada(ruta)) + detectar_maquinaria(modelos[1], ruta)
+    """Personas + maquinaria y vehículos de una foto curada (ruta relativa a data/): UNIÓN de los dos modelos.
+    Si YOLO11 y YOLO-World marcan la misma máquina (cajas superpuestas, ver zona.sin_duplicados), queda una sola."""
+    from src.ia import zona
+    return zona.sin_duplicados(detectar_personas(modelos[0], _preparada(ruta)) + detectar_maquinaria(modelos[1], ruta))
 
 def _firma(ruta):
     """Versión reducida y normalizada de la foto para comparar con la siguiente (ver índice de cambio)."""
