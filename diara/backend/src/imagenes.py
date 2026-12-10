@@ -26,11 +26,15 @@ class ErrorImagen(Exception):
     """Imagen rechazada; el mensaje se devuelve a la cámara como HTTP 400."""
     pass
 
-def listar(pid, n=12, fecha=None, por_dia=False):
+FRANJAS = ("todo", "jornada", "fuera")   # filtro por hora del panel del auditor (jornada = config.IA["jornada"])
+
+def listar(pid, n=12, fecha=None, por_dia=False, desde=None, hasta=None, franja="todo"):
     """Últimas n imágenes de la obra (más recientes primero), con la URL para mostrarlas.
     Con `fecha` (AAAA-MM-DD): todas las de ese día (hasta n), en orden de hora, para el detalle del calendario.
     Con `por_dia`: la última foto de cada uno de los últimos n días con fotos (panel: "Última imagen de cada día";
-    con muchas fotos por día, las n más recientes serían todas del mismo día y casi iguales)."""
+    con muchas fotos por día, las n más recientes serían todas del mismo día y casi iguales).
+    Filtros del panel (pestaña Imágenes): `desde`/`hasta` (AAAA-MM-DD, inclusivos) y `franja`: "jornada" (dentro del
+    horario laboral de config.IA["jornada"], 07:00 a 17:00), "fuera" (el resto del día) o "todo"."""
     partes = []
     f = proyectos.carpeta(pid) / "camara" / "indice.csv"
     if f.exists(): partes.append(pd.read_csv(f).assign(origen="sintética"))
@@ -40,6 +44,15 @@ def listar(pid, n=12, fecha=None, por_dia=False):
     if len(db): partes.append(db.assign(origen="cámara"))
     if not partes: return []
     d = pd.concat(partes)
+    # Filtros de rango y franja. Fechas y horas se comparan como texto: "AAAA-MM-DD" y "HH:MM[:SS]" ordenan bien así.
+    if desde: d = d[d.fecha.astype(str) >= desde]
+    if hasta: d = d[d.fecha.astype(str) <= hasta]
+    if franja in ("jornada", "fuera"):
+        from config import IA
+        ini, fin = IA["jornada"]
+        dentro = (d.hora.astype(str) >= ini) & (d.hora.astype(str) < fin)
+        d = d[dentro if franja == "jornada" else ~dentro]
+    if not len(d): return []
     if fecha: d = d[d.fecha.astype(str) == fecha].sort_values("hora").head(n).astype(object)
     else:
         d = d.sort_values(["fecha", "hora"], ascending=False)

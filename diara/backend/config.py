@@ -176,6 +176,14 @@ IA = {"modelo": DATA_DIR / "ia" / "modelos" / "yolo11s.pt",  # YOLO11-s preentre
       "maquinaria": ["excavator", "telehandler", "crane", "backhoe loader", "bulldozer", "forklift",
                      "concrete mixer truck", "dump truck", "truck", "car", "bus"],
       "confianza_maquinaria": 0.15,     # YOLO-World puntúa más bajo que YOLO11: la manipuladora de Limoncito sale con 0.21
+      # Registro diario (src/etl/publicar.py): un día tiene «maquinaria vista» solo si aparece en al menos estas fotos
+      # de la jornada (una sola puede ser una falsa alarma). Si no se ve, queda SIN DATO, nunca «no»: el detector
+      # pierde máquinas (validación dic. 2026), así que no verla no prueba que no estuviera, y un «no» dispararía la
+      # alerta A-01 y contradicciones falsas con la bitácora del contratista.
+      "maquinaria_min_fotos_dia": 2,
+      # Obras cuya cámara ve una vía pública: los «vehículos» son tránsito. La maquinaria se publica solo cuando el
+      # administrador dibuja la zona de la obra (src/ia/zona.py). P-004 = Puente María Aguilar (Ruta 2).
+      "maquinaria_requiere_zona": ["P-004"],
       "jornada": ("07:00", "17:00"),    # horario laboral para los promedios diarios y la lluvia "de jornada"
       "cambio_umbral": 20,              # diferencia de gris (0-255) para contar un píxel como "cambiado" entre fotos
       "cambio_hueco_min": 60,           # solo se comparan fotos consecutivas separadas por hasta estos minutos

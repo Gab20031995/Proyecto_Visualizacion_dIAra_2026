@@ -148,13 +148,17 @@ de la misma función, así nunca se contradicen:
 ## Identidad visual: estilo de la CGR (dic. 2026)
 Todas las vistas usan el lenguaje visual del sitio de la Contraloría (www.cgr.go.cr), tomado de su hoja de estilos:
 azul marino `#384A99` como color principal, fondos `#F5F7FA`, tipografías Rubik (títulos) e Inter Tight (texto),
-tarjetas con 10 px de radio y sombra suave, botones en píldora, franja superior de accesos rápidos y pie en azul
+tarjetas con 10 px de radio y sombra suave, botones en píldora y pie en azul
 marino. Todo está en las variables de `frontend/assets/css/base.css`; `landing.css` y `panel.css` solo las usan.
-- **Marca:** dIAra conserva su propio logo; no se usan el logo ni las imágenes de la CGR. La portada y el pie dicen
+- **Marca:** dIAra conserva su propio logo; no se usan el logo ni las imágenes de la CGR. El pie de la portada dice
   que es un **prototipo académico, no un sitio oficial**.
 - **Lo que no se copió:** el celeste de los botones de la CGR (`#3AA3FF`) con texto blanco tiene contraste 2,7:1
   (WCAG pide 4,5:1); en dIAra queda solo como acento decorativo. El modo oscuro (la CGR no tiene) se deriva del mismo
   azul aclarado (`#9AA8E8`, 7,5:1 sobre el fondo oscuro).
+- **Tema claro por defecto, oscuro opcional (10/12/2026):** dIAra arranca siempre en claro, como el sitio de la CGR,
+  aunque el equipo de la persona esté en modo oscuro. En los paneles, un botón redondo junto a «Salir» (luna / sol)
+  cambia al tema oscuro y el navegador lo recuerda (`localStorage`, clave `diara.tema`; `panel.js: botonTema`). La
+  portada pública y el inicio de sesión quedan siempre en claro.
 - **UX:** en el detalle de la obra, las secciones cerradas son tarjetas con la flecha en un círculo; en el celular el
   encabezado del panel entra en una sola fila.
 
@@ -580,6 +584,11 @@ reducen a 960 px y se vuelven a codificar, lo que elimina los metadatos (EXIF, G
   y pasaron a ser **pestañas independientes** (una a la vez, como Administración): el menú de arriba cambia de pestaña,
   el id va en la URL (`/proyecto?p=P-001#camara`) para que recargar o «Atrás» la respeten, y la línea de síntesis
   queda bajo el título de cada pestaña. Ya no se usa `diara.secciones`.
+  **Calendario y observaciones (10/12/2026):** el calendario queda fijo a la izquierda mientras se recorre el detalle
+  del día; celdas compactas (solo los días con registro llevan color); bajo el mes, cuántos días tienen registro y una
+  leyenda solo con los estados del mes (con su cantidad). El detalle del día tiene ◀ ▶ para pasar al día anterior o
+  siguiente con fotos, la barra de observaciones arriba y las cifras en mosaicos en vez de tabla. «Nueva observación»
+  está junto al título de la pestaña. En celular, al tocar un día se baja hasta su detalle.
 - **Sin aportes ciudadanos**: el cliente no quiere auditoría ciudadana en esta etapa. Se quitaron el formulario de la
   portada, la lista pública, la moderación en el panel, los indicadores «Aportes por revisar» y la sección del PDF.
   Se conserva la **suscripción a avisos**; el Resumen dice cuántas personas la pidieron (`GET /api/auditor/{id}/suscripciones`).
@@ -610,3 +619,19 @@ publica cortes mensuales.
 - **K-03**: si la fecha de fin prevista de un procedimiento verificado se corre hacia adelante entre dos cargas, se
   genera la alerta (MEDIA; ALTA desde 90 días). En la primera consulta real, el Puente (P-004) pasó del 27/08/2027 al
   28/09/2027 según la fuente.
+
+## Filtros del panel del auditor (dic. 2026)
+Una barra arriba de cada pestaña de `/proyecto` muestra solo los filtros que esa pestaña usa y dice qué partes cambian.
+Los indicadores (KPI) y la línea de síntesis de cada pestaña **no** se filtran: describen la obra a la fecha.
+
+| Filtro | Opciones | Pestañas |
+|---|---|---|
+| Período | 7 / 30 / 90 días (hacia atrás desde el **último dato de la obra**, no desde hoy), Todo, o desde / hasta | Resumen, Imágenes, Cámara, Empresa, Clima, Calendario, Registros |
+| Tipo de día | La clasificación del calendario: actividad normal, sin maquinaria con clima apto, lluvia, revisar, fotos sin personas, fotos no aptas, sin registro | Imágenes, Empresa, Clima (atenúa en el gráfico), Calendario (atenúa), Registros |
+| Horario de las fotos | Todo el día, jornada (07:00 a 17:00, `config.IA["jornada"]`) o fuera de jornada | Imágenes, Cámara (recuenta las fotos por día con esas horas) |
+| Alertas | Gravedad (alta / media) y familia (obra, empresa, contratación, cámara) | Resumen (bandeja), Cámara (solo gravedad) |
+
+- Contratación no tiene filtros (no hay fechas de días de obra).
+- Las imágenes se filtran en el servidor: `GET /api/auditor/{id}/imagenes?desde=AAAA-MM-DD&hasta=AAAA-MM-DD&franja=todo|jornada|fuera`
+  (`src/imagenes.listar`; pruebas en `tests/test_imagenes_filtros.py`). El resto se filtra en el navegador con los datos ya cargados.
+- Los filtros se guardan por obra en `sessionStorage` (clave `diara.filtros.<id>`): se conservan al recargar.

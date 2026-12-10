@@ -27,6 +27,31 @@ function cerrarModal() { $("#modal").classList.remove("on") }
 $("#modal").onclick = function (e) { if (e.target === this) cerrarModal() };
 document.addEventListener("keydown", function (e) { if (e.key === "Escape") cerrarModal() });
 
+/* Botón de tema (claro / oscuro), junto a "Salir" en todos los paneles.
+   dIAra arranca SIEMPRE en claro, como el sitio de la CGR; el oscuro es opcional y se recuerda en este navegador
+   (localStorage "diara.tema" = "oscuro"). El <head> de cada panel lo aplica antes de pintar; aquí solo se alterna.
+   El ícono muestra a qué tema se pasa (luna = pasar a oscuro, sol = volver a claro); el texto va en aria-label/title. */
+function botonTema() {
+  var b = document.createElement("button"), raiz = document.documentElement;
+  b.type = "button"; b.id = "tema"; b.className = "sm tema";
+  var LUNA = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M15.5 12.6A6.5 6.5 0 0 1 7.4 4.5a6.5 6.5 0 1 0 8.1 8.1z" fill="currentColor"/></svg>',
+      SOL = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="3.6" fill="currentColor"/><path d="M10 1.8v2.4M10 15.8v2.4M1.8 10h2.4M15.8 10h2.4M4.2 4.2l1.7 1.7M14.1 14.1l1.7 1.7M4.2 15.8l1.7-1.7M14.1 5.9l1.7-1.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  function pintar() {
+    var osc = raiz.getAttribute("data-theme") === "dark", t = osc ? "Cambiar a tema claro" : "Cambiar a tema oscuro";
+    b.innerHTML = osc ? SOL : LUNA; b.title = t; b.setAttribute("aria-label", t); b.setAttribute("aria-pressed", osc ? "true" : "false");
+  }
+  b.onclick = function () {
+    var osc = raiz.getAttribute("data-theme") !== "dark";
+    if (osc) raiz.setAttribute("data-theme", "dark"); else raiz.removeAttribute("data-theme");
+    try { if (osc) localStorage.setItem("diara.tema", "oscuro"); else localStorage.removeItem("diara.tema") } catch (e) {}
+    pintar();
+    /* Los gráficos SVG usan variables CSS: cambian solos. Las páginas que necesiten repintar algo escuchan este evento. */
+    dispatchEvent(new Event("diara:tema"));
+  };
+  pintar(); $("#salir").parentNode.insertBefore(b, $("#salir"));
+}
+botonTema();
+
 /* Salir */
 $("#salir").onclick = function () { api("/api/logout", { method: "POST" }).then(function () { location.href = "/login" }) };
 

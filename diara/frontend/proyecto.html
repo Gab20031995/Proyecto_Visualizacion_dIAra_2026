@@ -5,6 +5,8 @@
   Secciones: Resumen · Imágenes · Cámara · Empresa ejecutora · Contratación · Clima · Calendario y observaciones · Registros.
   Para no abrumar (revisión con el profesor, dic. 2026): cada sección es su propia pestaña, con una línea de síntesis
   bajo el título con el hallazgo principal (sintesis()). Antes eran secciones plegables en una sola página con scroll.
+  FILTROS (barra #filtros, sobre la pestaña abierta): período, tipo de día, franja horaria de las fotos y alertas por
+  gravedad y familia. Cada pestaña usa solo los que le sirven (FILTROS_APLICAN); ver el bloque "FILTROS" del script.
   Los aportes ciudadanos se quitaron (el cliente no quiere auditoría ciudadana en esta etapa); queda la suscripción.
   "Cámara" (Salud de la cámara) muestra qué fotos llegaron, cuándo y con qué calidad, los cambios de encuadre y las
   alertas S-xx (GET /api/auditor/{pid}/salud-camara; reglas en backend/src/salud_camara.py). Se ve también sin datos de IA.
@@ -21,6 +23,8 @@
 -->
 <html lang="es">
 <head>
+<!-- Tema elegido por la persona (botón del encabezado, panel.js: botonTema). Va antes de los estilos para no destellar. -->
+<script>try { if (localStorage.getItem("diara.tema") === "oscuro") document.documentElement.setAttribute("data-theme", "dark") } catch (e) {}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>dIAra · Proyecto</title>
@@ -51,34 +55,58 @@
 .det{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
 
 /* Día del calendario con observaciones: punto abajo a la derecha */
-.dia{position:relative}.dia.con-obs::after{content:"";position:absolute;right:5px;bottom:5px;width:7px;height:7px;border-radius:50%;background:var(--pr)}
+.dia{position:relative}.dia.con-obs::after{content:"";position:absolute;right:4px;top:4px;width:7px;height:7px;border-radius:50%;background:var(--pr);box-shadow:0 0 0 1.5px var(--card)}
 /* Ventanas de observaciones (formObs, listaObs) */
 .obs-foto{display:flex;gap:10px;align-items:center;margin:4px 0 6px}.obs-foto img{width:120px;border-radius:var(--radio)}
 /* Pestañas (abrirPestana): se ve una sección a la vez, sin la línea divisoria de cuando iban una tras otra */
 main .bloque + .bloque{margin-top:0;border-top:0}
 /* Línea de síntesis bajo el título de cada pestaña (el hallazgo principal); en rojo si hay un problema */
 .sintesis{margin:4px 0 0;font-size:15px}.sintesis.mal{color:var(--al-t)}
-/* Calendario de un mes con navegación */
-.cal-nav{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
-.cal-nav select{width:auto;flex:1;text-align:center;text-transform:capitalize;font-weight:600}
-.cal-nav button:disabled{opacity:.35;cursor:default}
+/* ---------- CALENDARIO Y OBSERVACIONES (rediseño dic. 2026) ----------
+   Dos columnas: el calendario (ancho fijo) queda pegado arriba mientras se recorre el detalle del día, así se cambia
+   de día sin volver a subir. Celdas compactas: solo los días con registro llevan color y borde; los demás son número
+   gris, para que el mes no parezca una cuadrícula de cajas vacías. La leyenda va dentro de la tarjeta y muestra solo
+   los estados que aparecen en el mes visible. En celular, una columna y el calendario deja de ser fijo. */
+.cal-lay{display:grid;grid-template-columns:minmax(300px,390px) 1fr;gap:16px;align-items:start}
+#cal-card{position:sticky;top:calc(var(--cab) + 64px)}
+@media(max-width:860px){.cal-lay{grid-template-columns:1fr}#cal-card{position:static}}
+.cal-nav{display:flex;gap:6px;align-items:center;margin-bottom:10px}
+.cal-nav select{flex:1;width:auto;border:0;background:none;box-shadow:none;text-align:center;text-transform:capitalize;font:600 18px/1.2 var(--fuente-tit);color:var(--tx);cursor:pointer;padding:4px}
+.cal-nav select:focus{box-shadow:0 0 0 3px var(--prt)}
+.redondo{width:34px;height:34px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:12px}
+.redondo:disabled{opacity:.3;cursor:default}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .dow{font-size:11px;font-weight:600;color:var(--mu);text-align:center;text-transform:uppercase;letter-spacing:.04em;padding-bottom:2px}
+.dia{height:42px;border-radius:8px;border:1px solid transparent;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:500;background:none;color:var(--tx);padding:0;transition:transform .1s,box-shadow .1s}
+button.dia:hover:not(.sel){transform:translateY(-1px);box-shadow:0 3px 8px rgba(19,40,125,.15);color:var(--tx);border-color:var(--pr)}
+.dia.vacio{visibility:hidden}
+.dia.fuera{color:var(--mu);opacity:.55;font-weight:400}
+.dia.sel{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--pr);font-weight:700}
+.cal-mes{margin:12px 0 0;font-size:13px;color:var(--mu)}
+.cal-leg{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--bd);font-size:12px;color:var(--mu)}
+.cal-leg .sw{width:14px;height:14px;vertical-align:-2px;margin-right:6px}
+.cal-leg .pto-obs{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--pr);margin:0 9px 0 3px}
+@media(max-width:420px){.cal-leg{grid-template-columns:1fr}}
+/* Detalle del día: encabezado con ◀ ▶ entre días con fotos, acciones de observación y cifras en mosaicos */
+.dia-cab{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.dia-cab h3{font:600 20px/1.2 var(--fuente-tit);margin:0 0 6px;text-transform:capitalize}
+.dia-nav{display:flex;gap:6px;align-items:center}
+.datos-dia{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px}
+.datos-dia div{background:var(--bg);border-radius:8px;padding:9px 12px}
+.datos-dia b{display:block;font:600 18px/1.25 var(--fuente-tit);color:var(--pr)}
+.datos-dia span{font-size:12.5px;color:var(--mu)}
+.obs-barra{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--prt)}
+.obs-barra .mu{flex:1;min-width:140px}
 /* Visor del día: una foto a la vez, con ◀ ▶ y barra para recorrer las horas */
-.visor .foto img{aspect-ratio:4/3}
+.visor .foto img{aspect-ratio:16/10}
 .visor-ctl{display:flex;gap:8px;align-items:center;margin-top:8px}
 .visor-ctl input[type=range]{flex:1;padding:0;accent-color:var(--pr)}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
-.cal .dow{font-size:11px;color:var(--mu);text-align:center}
-.dia{aspect-ratio:1;border-radius:var(--radio);border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;font-size:13px;background:var(--card);color:var(--tx);padding:0}
-.dia.vacio{border:0;background:none}
-.dia.fuera{opacity:.35}
-.dia.sel{outline:2px solid var(--tx);outline-offset:1px}
 .st-activo{background:#2e9e5b2e;border-color:#2e9e5b80}
 /* VIS-07: textura además del color (rojo y verde se confunden con daltonismo): cuadriculado = sin maquinaria con clima
    apto; puntos = revisar; rayas = fotos no aptas. Las leyendas usan las mismas clases (.sw.st-*), así coinciden. */
 .st-inactivo{background:repeating-linear-gradient(45deg,#d6454555 0 2px,transparent 2px 7px),repeating-linear-gradient(-45deg,#d6454555 0 2px,transparent 2px 7px),#d645451f;border-color:#d6454580}
 .st-lluvia{background:#2f7fd12e;border-color:#2f7fd180}.st-revisar{background:radial-gradient(#b07d00aa 1.2px,transparent 1.8px) 0 0/7px 7px,#e0a10024;border-color:#e0a10080}
 .st-sin{background:var(--bg);color:var(--mu)}
-#dia-det,#cal-card{align-self:start}  /* cada tarjeta con su altura: el calendario no se estira hasta el alto del detalle del día */
 /* Bandeja de alertas: familia de cada alerta y enlace a su sección */
 .fam{display:inline-block;font-size:11px;font-weight:600;color:var(--mu);border:1px solid var(--bd);border-radius:99px;padding:0 7px;margin-right:4px;vertical-align:1px}
 .alerta .ir{font-size:12.5px;margin-left:8px}
@@ -148,6 +176,29 @@ tr.contradice td{background:#d645450f}
 .linea-t .et.arriba{bottom:46px}.linea-t .et.abajo{top:48px}
 .linea-t .et.izq{transform:none}.linea-t .et.der{transform:translateX(-100%)}
 .proc .fuentes{font-size:12.5px;color:var(--mu);margin:6px 0 0}
+/* ---------- Barra de filtros (arriba de cada pestaña; el script muestra solo los grupos que usa la pestaña) ---------- */
+.filtros-p{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:14px 0 0;padding:10px 14px;background:var(--card);border:1px solid var(--bd);border-radius:var(--radio)}
+.filtros-p.activo{border-color:var(--pr);box-shadow:0 0 0 1px var(--pr) inset}
+.filtros-p .fgrupo{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.filtros-p .fet{font-size:12.5px;color:var(--mu);font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:99px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;padding:4px 11px;font-size:13px}
+.seg button+button{border-left:1px solid var(--bd)}
+.seg button.on,.seg button.on:hover{background:var(--pr);color:#fff}
+.fmini{display:inline-flex;gap:4px;align-items:center;font-size:12.5px;margin:0}
+.filtros-p input[type=date]{width:auto;padding:3px 6px;font-size:13px}
+.fdrop{position:relative}
+.fdrop summary{cursor:pointer;list-style:none;font-size:13px;border:1px solid var(--bd);border-radius:99px;padding:4px 11px;white-space:nowrap}
+.fdrop summary::-webkit-details-marker{display:none}
+.fdrop summary::after{content:" ▾";color:var(--mu)}
+.fdrop[open] summary{border-color:var(--pr)}
+.fmenu{position:absolute;z-index:30;top:calc(100% + 4px);left:0;background:var(--card);border:1px solid var(--bd);border-radius:var(--radio);box-shadow:0 8px 24px #0003;padding:8px 12px;min-width:270px}
+.fmenu label{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--tx);margin:0;padding:5px 0;cursor:pointer}
+.fmenu input{width:auto;margin:0}
+.fmenu .sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--bd);flex:none}
+.filtros-p .fres{flex-basis:100%;margin:0;font-size:12.5px;color:var(--mu)}
+.filtros-p .fres b{color:var(--tx)}
+.dia.apagado{opacity:.28}   /* calendario: días del período que no cumplen el tipo de día elegido */
 </style>
 </head>
 <body>
@@ -165,6 +216,22 @@ tr.contradice td{background:#d645450f}
 </div></div>
 
 <main id="contenido">
+  <!-- FILTROS: actúan sobre la pestaña abierta. data-g = grupo; el script muestra solo los grupos de la pestaña
+       (FILTROS_APLICAN) y escribe en #f-res qué se está filtrando y qué partes de la pestaña cambian. -->
+  <div class="filtros-p" id="filtros" role="group" aria-label="Filtros de la pestaña">
+    <div class="fgrupo" data-g="fecha"><span class="fet">Período</span>
+      <span class="seg" id="f-preset"><button data-p="7">7 días</button><button data-p="30">30 días</button><button data-p="90">90 días</button><button data-p="0">Todo</button></span>
+      <label class="fmini" for="f-desde">Desde <input type="date" id="f-desde"></label>
+      <label class="fmini" for="f-hasta">Hasta <input type="date" id="f-hasta"></label></div>
+    <details class="fgrupo fdrop" data-g="tipo"><summary><span class="fet">Tipo de día:</span> <b id="f-tipo-res">todos</b></summary><div class="fmenu" id="f-tipos"></div></details>
+    <div class="fgrupo" data-g="franja"><span class="fet">Horario de las fotos</span>
+      <span class="seg" id="f-franja"><button data-v="todo">Todo el día</button><button data-v="jornada">Jornada 07–17 h</button><button data-v="fuera">Fuera de jornada</button></span></div>
+    <div class="fgrupo" data-g="alertas"><span class="fet">Alertas</span>
+      <span class="seg" id="f-grav"><button data-v="">Todas</button><button data-v="ALTA">Alta</button><button data-v="MEDIA">Media</button></span>
+      <details class="fdrop" id="f-fam-blq"><summary>Familia: <b id="f-fam-res">todas</b></summary><div class="fmenu" id="f-fams"></div></details></div>
+    <button class="sm" id="f-limpiar">Limpiar filtros</button>
+    <p class="fres" id="f-res"></p>
+  </div>
   <!-- RESUMEN: lo único abierto al entrar. Estado, indicadores, alertas (las 3 más graves) y el gráfico principal. -->
   <section class="bloque" id="resumen">
     <div class="card estado-obra">
@@ -291,16 +358,18 @@ tr.contradice td{background:#d645450f}
 
   <!-- CALENDARIO Y OBSERVACIONES: cada día muestra su registro, sus fotos (visor) y sus observaciones (ventanas emergentes) -->
   <section class="bloque hide" id="calendario">
-    <div class="tit"><div><h2>Calendario y observaciones</h2><p class="sintesis" id="sin-calendario">Cargando…</p><p class="mu desc">Seleccione un día para ver su registro, sus imágenes y sus observaciones. Los días con observaciones llevan un punto. Las observaciones quedan en el expediente y se incluyen en el reporte.</p></div>
-      <button id="ver-obs">Observaciones</button></div>
-    <div class="leg" id="cal-leg" style="margin:0 0 12px"></div>
-    <div class="grid g2">
-      <!-- Un mes a la vez: el mes en curso si tiene datos, si no el último con datos; ◀ ▶ o el selector para moverse -->
+    <div class="tit"><div><h2>Calendario y observaciones</h2><p class="sintesis" id="sin-calendario">Cargando…</p><p class="mu desc">Elija un día para ver su registro, sus fotos y sus observaciones. Las observaciones quedan en el expediente y se incluyen en el reporte.</p></div>
+      <div class="fila"><button id="ver-obs">Observaciones</button><button class="pri" id="obs-nueva-cal">Nueva observación</button></div></div>
+    <div class="cal-lay">
+      <!-- Un mes a la vez: el mes en curso si tiene datos, si no el último con datos; ◀ ▶ o el selector para moverse.
+           Debajo, el resumen del mes y la leyenda (solo los estados presentes en el mes). -->
       <div class="card" id="cal-card">
-        <div class="cal-nav"><button class="sm" id="mes-ant" aria-label="Mes anterior">◀</button>
+        <div class="cal-nav"><button class="redondo" id="mes-ant" aria-label="Mes anterior">◀</button>
           <select id="mes-sel" aria-label="Mes"></select>
-          <button class="sm" id="mes-sig" aria-label="Mes siguiente">▶</button></div>
+          <button class="redondo" id="mes-sig" aria-label="Mes siguiente">▶</button></div>
         <div id="meses"></div>
+        <p class="cal-mes" id="cal-mes"></p>
+        <div class="cal-leg" id="cal-leg"></div>
       </div>
       <div class="card" id="dia-det"><p class="vacio-msg">Seleccione un día del calendario.</p></div>
     </div>
@@ -344,14 +413,16 @@ var ESTADOS = {
   lluvia: ["No apto por clima", "b-b"], revisar: ["Revisar (tiempo muerto / baja confianza)", "b-o"], sin: ["Sin registro", "b-n"],
   sindet: ["Fotos sin personas detectadas", "b-n"], noapta: ["Fotos no aptas (cámara con problemas)", "b-o"]
 };
-/* Datos reales (maquinaria_operando = null: la IA actual no mide maquinaria): el día se clasifica por las personas
+/* Datos reales: maquinaria_operando es 1 (maquinaria vista en 2+ fotos) o null (no vista o no medida; nunca 0, ver
+   backend/src/etl/publicar.py). Con null el día se clasifica por las personas
    detectadas. "sindet" no significa obra parada: el detector puede no verlas (área oscura o tapada). */
 function estadoDia(r) {
   if (!r.hay_registro) return r.calidad ? "noapta" : "sin";  /* calidad: hubo fotos, pero ninguna sirve (datos reales) */
   if (!r.apto_trabajo) return "lluvia";
   if (r.maquinaria_operando == null) return r.personas_max > 0 ? "activo" : "sindet";
   if (!r.maquinaria_operando) return "inactivo";
-  if (r.tiempo_muerto_h > 1.5 || r.confianza_min < 0.6) return "revisar";
+  /* != null: en JS null < 0.6 es verdadero (datos reales sin confianza mínima quedaban todos en "revisar") */
+  if ((r.tiempo_muerto_h != null && r.tiempo_muerto_h > 1.5) || (r.confianza_min != null && r.confianza_min < 0.6)) return "revisar";
   return "activo";
 }
 function badgeDia(r) { var e = ESTADOS[estadoDia(r)]; return '<span class="badge ' + e[1] + '">' + e[0] + "</span>" }
@@ -442,6 +513,160 @@ function cargarAntesDespues(dias) {
 /* "Anotar" en una foto: ventana para registrar una observación con esa fecha y esa foto (ver formObs) */
 function anotar(im) { formObs({ fecha: im.fecha, im: im }) }
 
+/* ---------- FILTROS (barra #filtros, sobre la pestaña abierta) ----------
+   Pedido del usuario (dic. 2026): filtros que actúen sobre cada pestaña. Cuatro grupos:
+     fecha    período: 7 / 30 / 90 días contados hacia atrás desde el ÚLTIMO dato de la obra (no desde hoy: en una obra
+              con la cámara caída, "los últimos 7 días desde hoy" estarían vacíos), Todo, o desde / hasta a mano
+     tipo     tipo de día, con la misma clasificación del calendario (estadoDia y ESTADOS); vacío = todos
+     franja   hora de las fotos: todo el día, jornada (07:00 a 17:00, igual que config.IA["jornada"]) o fuera de ella
+     alertas  gravedad (ALTA o MEDIA) y familia (A obra, C empresa, K contratación, S cámara); vacío = todas
+   FILTROS_APLICAN dice qué grupos usa cada pestaña: la barra muestra solo esos y QUE_FILTRA explica qué cambia.
+   NO se filtran los indicadores (KPI) ni las líneas de síntesis: describen la obra a la fecha, no el período elegido.
+   Cada pintarX() consulta F con enRango(), tipoOk(), horaOk() y alertasFiltradas(); aplicarFiltros() repinta todo.
+   F se guarda por obra en sessionStorage: se conserva al recargar la página, no al cerrar la pestaña del navegador. */
+var JORNADA = [7, 17];   /* horas [desde, hasta): 07:00 a 16:59 */
+function filtrosVacios() { return { preset: 0, desde: "", hasta: "", tipos: [], franja: "todo", grav: "", fams: [] } }
+var F = filtrosVacios();
+var FILTROS_APLICAN = { resumen: ["fecha", "alertas"], imagenes: ["fecha", "tipo", "franja"], camara: ["fecha", "franja", "alertas"],
+  empresa: ["fecha", "tipo"], contratacion: [], clima: ["fecha", "tipo"], calendario: ["fecha", "tipo"], registros: ["fecha", "tipo"] };
+var QUE_FILTRA = {
+  resumen: "el gráfico principal y la bandeja de alertas (los indicadores siguen a la fecha)",
+  imagenes: "las fotos (el antes y después no se filtra)",
+  camara: "el gráfico de fotos por día y hora, los días sin fotos y las alertas de la cámara (los indicadores siguen a la fecha)",
+  empresa: "la tabla día a día, la bitácora, los costos registrados y el gráfico (los indicadores siguen a la fecha)",
+  clima: "el registro diario, los indicadores del período y el gráfico de lluvia (el clima actual y el pronóstico no)",
+  calendario: "los meses y días que se resaltan",
+  registros: "las filas de la tabla"
+};
+var FAMILIAS_F = { A: "Obra", C: "Empresa", K: "Contratación", S: "Cámara" };
+var NOMBRE_GRUPO = { fecha: "período", tipo: "tipo de día", franja: "horario", alertas: "alertas" };
+
+function sumarDias(f, n) { var d = new Date(f + "T12:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
+/* Fecha de referencia de los períodos relativos: el último día del registro diario; si no hay, la última foto; si no, hoy */
+function fechaRef() {
+  var R = S.diario ? S.diario.registros : [];
+  if (R.length) return R[R.length - 1].fecha;
+  if (S.camara && S.camara.hasta) return String(S.camara.hasta).slice(0, 10);
+  return new Date().toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" });
+}
+function ponerPreset(p) {
+  F.preset = p;
+  if (p > 0) { F.hasta = fechaRef(); F.desde = sumarDias(F.hasta, 1 - p) } else { F.desde = ""; F.hasta = "" }
+}
+/* Consultas que usan las funciones de pintado */
+function enRango(f) { f = String(f).slice(0, 10); return (!F.desde || f >= F.desde) && (!F.hasta || f <= F.hasta) }
+function tipoOk(f) {
+  if (!F.tipos.length || !S.diario) return true;
+  var r = S.regPorFecha[String(f).slice(0, 10)];
+  return F.tipos.indexOf(r ? estadoDia(r) : "sin") >= 0;   /* un día fuera del registro cuenta como "Sin registro" */
+}
+function diaOk(f) { return enRango(f) && tipoOk(f) }
+function horaOk(h) {
+  if (F.franja === "todo") return true;
+  var x = parseInt(h, 10), en = x >= JORNADA[0] && x < JORNADA[1];
+  return F.franja === "jornada" ? en : !en;
+}
+function alertasFiltradas(L, conFamilia) {
+  return L.filter(function (a) {
+    return (!F.grav || a.gravedad === F.grav) && (!conFamilia || !F.fams.length || F.fams.indexOf(a.codigo.charAt(0)) >= 0);
+  });
+}
+/* ¿El grupo g está filtrando algo en la pestaña tab? (en Cámara la familia no cuenta: todas sus alertas son S-xx) */
+function activoEn(g, tab) {
+  if (g === "fecha") return !!(F.desde || F.hasta);
+  if (g === "tipo") return F.tipos.length > 0 && !!S.diario;
+  if (g === "franja") return F.franja !== "todo";
+  return !!F.grav || (tab !== "camara" && F.fams.length > 0);
+}
+function gruposDe(tab) { return (FILTROS_APLICAN[tab] || []).filter(function (g) { return g !== "tipo" || S.diario }) }
+function filtrando(tab) { return gruposDe(tab).some(function (g) { return activoEn(g, tab) }) }
+function hayFiltros() { return ["fecha", "tipo", "franja", "alertas"].some(function (g) { return activoEn(g, "") }) }
+function textoPeriodo() {
+  return F.desde && F.hasta ? "del " + fmtFecha(F.desde) + " al " + fmtFecha(F.hasta) : F.desde ? "desde el " + fmtFecha(F.desde) : "hasta el " + fmtFecha(F.hasta);
+}
+/* " · del 01/06/2026 al 30/06/2026" para los subtítulos de los gráficos filtrados por fecha */
+function rangoTxt() { return activoEn("fecha") ? " · " + textoPeriodo() : "" }
+function sinDatosRango(extra) { return '<p class="vacio-msg">Sin datos en el período elegido. Cambie o limpie el filtro de fecha.' + (extra || "") + "</p>" }
+
+/* Barra: muestra los grupos de la pestaña abierta, marca lo elegido y dice qué se filtra */
+function pintarBarra() {
+  var tab = pestanaActual, G = gruposDe(tab), bar = $("#filtros");
+  bar.classList.toggle("hide", !G.length);   /* Contratación no tiene nada que filtrar */
+  $$("#filtros [data-g]").forEach(function (el) { el.classList.toggle("hide", G.indexOf(el.dataset.g) < 0) });
+  $("#f-fam-blq").classList.toggle("hide", tab === "camara");
+  $$("#f-preset [data-p]").forEach(function (b) { b.classList.toggle("on", +b.dataset.p === F.preset) });
+  $("#f-desde").value = F.desde; $("#f-hasta").value = F.hasta;
+  $$("#f-franja [data-v]").forEach(function (b) { b.classList.toggle("on", b.dataset.v === F.franja) });
+  $$("#f-grav [data-v]").forEach(function (b) { b.classList.toggle("on", b.dataset.v === F.grav) });
+  $$("#f-tipos input").forEach(function (i) { i.checked = F.tipos.indexOf(i.value) >= 0 });
+  $$("#f-fams input").forEach(function (i) { i.checked = F.fams.indexOf(i.value) >= 0 });
+  $("#f-tipo-res").textContent = !F.tipos.length ? "todos" : F.tipos.length === 1 ? ESTADOS[F.tipos[0]][0].toLowerCase() : F.tipos.length + " tipos";
+  $("#f-fam-res").textContent = !F.fams.length ? "todas" : F.fams.map(function (k) { return FAMILIAS_F[k].toLowerCase() }).join(", ");
+  var act = G.filter(function (g) { return activoEn(g, tab) }), partes = [];
+  if (act.indexOf("fecha") >= 0) partes.push(textoPeriodo());
+  if (act.indexOf("tipo") >= 0) partes.push("días: " + F.tipos.map(function (k) { return ESTADOS[k][0].toLowerCase() }).join(", "));
+  if (act.indexOf("franja") >= 0) partes.push(F.franja === "jornada" ? "fotos de jornada (07:00 a 17:00)" : "fotos fuera de jornada");
+  if (act.indexOf("alertas") >= 0) partes.push("alertas" + (F.grav ? " de gravedad " + F.grav.toLowerCase() : "") +
+    (tab !== "camara" && F.fams.length ? " de " + F.fams.map(function (k) { return FAMILIAS_F[k].toLowerCase() }).join(", ") : ""));
+  /* filtros elegidos en otra pestaña que aquí no aplican: se avisa para que no parezca que fallan */
+  var otros = ["fecha", "tipo", "franja", "alertas"].filter(function (g) { return activoEn(g, "") && G.indexOf(g) < 0 });
+  bar.classList.toggle("activo", act.length > 0);
+  $("#f-limpiar").classList.toggle("hide", !hayFiltros());
+  if (!G.length) { $("#f-res").innerHTML = ""; return }   /* barra oculta */
+  var listaY = function (l) { return l.length > 1 ? l.slice(0, -1).join(", ") + " y " + l[l.length - 1] : l[0] };   /* "a, b y c" */
+  $("#f-res").innerHTML = (act.length ? "<b>Filtrando " + esc(partes.join(" · ")) + ".</b> Cambia " : "Sin filtros en esta pestaña. Los filtros cambian ") + esc(QUE_FILTRA[tab] || "") + "." +
+    (otros.length ? " " + (otros.length > 1 ? "Los filtros de " : "El filtro de ") + listaY(otros.map(function (g) { return NOMBRE_GRUPO[g] })) + (otros.length > 1 ? " no aplican aquí." : " no aplica aquí.") : "");
+}
+/* Repinta todo lo que depende de los filtros (las pestañas ocultas también, así al abrirlas ya están al día) */
+function aplicarFiltros() {
+  try { sessionStorage.setItem("diara.filtros." + S.pid, JSON.stringify(F)) } catch (e) {}
+  pintarBarra();
+  if (S.resumen) pintarResumen(); else pintarBandeja();
+  if (S.diario) {
+    var ms = mesesConDatos(); if (ms.length && ms.indexOf(S.mes) < 0) S.mes = ms[ms.length - 1];
+    pintarClima(); pintarCalendario(); S.regN = 7; pintarRegistros();
+  }
+  if (S.climaReal) pintarClimaReal(S.climaReal);
+  if (S.empresa) pintarEmpresa(S.empresa);
+  if (S.camara) { S.camDia = null; pintarCamara() }
+  cargarImagenes();
+}
+/* Filtros guardados de esta obra. Los períodos relativos (7/30/90 días) se recalculan con los datos de hoy. */
+function restaurarFiltros() {
+  try { var g = JSON.parse(sessionStorage.getItem("diara.filtros." + S.pid) || "null"); if (g) F = Object.assign(filtrosVacios(), g) } catch (e) {}
+  if (F.preset > 0) ponerPreset(F.preset);
+}
+/* Fotos de la pestaña Imágenes con los filtros: el servidor filtra fecha y franja; el tipo de día se filtra aquí
+   (por eso se piden más fotos de las que se muestran). seq descarta respuestas viejas si se cambia rápido de filtro. */
+var imgSeq = 0;
+function cargarImagenes() {
+  var q = (F.desde ? "&desde=" + F.desde : "") + (F.hasta ? "&hasta=" + F.hasta : "") + (F.franja !== "todo" ? "&franja=" + F.franja : "");
+  var conTipo = activoEn("tipo"), seq = ++imgSeq;
+  return Promise.all([api(A("/imagenes?n=" + (conTipo ? 200 : 24) + q)), api(A("/imagenes?n=" + (conTipo ? 60 : 4) + "&por_dia=1" + q))]).then(function (x) {
+    if (seq !== imgSeq) return;
+    var ok = function (im) { return tipoOk(im.fecha) };
+    S.imagenes = x[0].filter(ok).slice(0, 24); S.porDia = x[1].filter(ok).slice(0, 4); pintarImagenes();
+  }).catch(function (e) { toast("No se pudieron filtrar las imágenes: " + e.message) });
+}
+/* Menús desplegables y eventos de la barra */
+$("#f-tipos").innerHTML = Object.keys(ESTADOS).map(function (k) { return '<label><input type="checkbox" value="' + k + '"><i class="sw st-' + k + '"></i>' + ESTADOS[k][0] + "</label>" }).join("");
+$("#f-fams").innerHTML = Object.keys(FAMILIAS_F).map(function (k) { return '<label><input type="checkbox" value="' + k + '">' + FAMILIAS_F[k] + ' <span class="mu">(' + k + "-xx)</span></label>" }).join("");
+$$("#f-preset [data-p]").forEach(function (b) { b.onclick = function () { ponerPreset(+b.dataset.p); aplicarFiltros() } });
+["#f-desde", "#f-hasta"].forEach(function (s) {
+  $(s).onchange = function () {
+    F.desde = $("#f-desde").value; F.hasta = $("#f-hasta").value;
+    if (F.desde && F.hasta && F.desde > F.hasta) { var t = F.desde; F.desde = F.hasta; F.hasta = t }   /* al revés: se ordenan */
+    F.preset = F.desde || F.hasta ? -1 : 0; aplicarFiltros();
+  };
+});
+$$("#f-franja [data-v]").forEach(function (b) { b.onclick = function () { F.franja = b.dataset.v; aplicarFiltros() } });
+$$("#f-grav [data-v]").forEach(function (b) { b.onclick = function () { F.grav = b.dataset.v; aplicarFiltros() } });
+$("#f-tipos").onchange = function () { F.tipos = $$("#f-tipos input").filter(function (i) { return i.checked }).map(function (i) { return i.value }); aplicarFiltros() };
+$("#f-fams").onchange = function () { F.fams = $$("#f-fams input").filter(function (i) { return i.checked }).map(function (i) { return i.value }); aplicarFiltros() };
+$("#f-limpiar").onclick = function () { F = filtrosVacios(); aplicarFiltros() };
+/* Un menú abierto se cierra al hacer clic fuera de él */
+document.addEventListener("click", function (e) { $$("#filtros details[open]").forEach(function (d) { if (!d.contains(e.target)) d.open = false }) });
+
 /* ---------- PESTAÑAS ----------
    Cada sección del menú (.subnav) es una pestaña independiente: se ve UNA a la vez, sin un scroll que las una (pedido
    del usuario, dic. 2026; reemplaza a las secciones plegables). Funciona igual que Administración y el panel del
@@ -454,7 +679,7 @@ function pestanasVisibles() {
 /* Gráficos que se desplazan hasta lo más reciente: en una pestaña oculta no tienen ancho, se ubican al mostrarla */
 var AL_ABRIR = {
   camara: function () {
-    if (!S.camara || !S.camara.dias.length || S.camDia == null) return;
+    if (!S.camVista || !S.camVista.dias.length || S.camDia == null) return;   /* camVista: los días que dejan los filtros */
     var m = $("#cam-mapa"), x = +$('#cam-mapa [data-i="' + S.camDia + '"]').getAttribute("x");
     m.scrollLeft = Math.max(0, x - m.clientWidth * 0.75);   /* el día elegido, cerca del borde derecho */
   },
@@ -474,6 +699,7 @@ function abrirPestana(id, desdeHistorial) {
   });
   if (!desdeHistorial && location.hash !== "#" + id) history.pushState(null, "", "#" + id);
   scrollTo(0, 0);
+  pintarBarra();   /* la barra de filtros muestra solo los grupos que usa esta pestaña */
   if (AL_ABRIR[id]) AL_ABRIR[id]();
 }
 /* Cualquier enlace interno (menú, logo, "Ver en Cámara →", la evidencia de una alerta) abre la pestaña que contiene el
@@ -521,8 +747,9 @@ function pintarResumen() {
     var dB = bU && b7 ? Math.round(((bU.obs - bU.prev) - (b7.obs - b7.prev)) * 10) / 10 : null;
     $("#graf-tit").textContent = "Brecha de " + k.brecha + " pts al " + fmtFecha(k.ultima_actualizacion) +
       (dB == null ? "" : dB > 0.5 ? ": se recupera " + dB + " pts en 7 registros" : dB < -0.5 ? ": el atraso crece " + (-dB) + " pts en 7 registros" : ": estable en 7 registros");
-    $("#graf-que").textContent = "Avance previsto (cronograma) frente al observado por la IA";
-    $("#graf").innerHTML = graficoAvance(r.serie);
+    $("#graf-que").textContent = "Avance previsto (cronograma) frente al observado por la IA" + rangoTxt();
+    var serieF = r.serie.filter(function (x) { return enRango(x.f) });   /* filtro de período */
+    $("#graf").innerHTML = serieF.length > 1 ? graficoAvance(serieF) : sinDatosRango(serieF.length ? " Con un solo día no se puede dibujar la curva." : "");
   } else {
     /* Obra real sin medición de avance (VIS-01): en vez de "—", lo que la cámara SÍ mide (metrics.actividad) */
     var a = r.actividad;
@@ -534,8 +761,10 @@ function pintarResumen() {
       kpi("Personas por día (7 d)", a.personas_7d == null ? "—" : a.personas_7d, "", "Promedio del máximo de personas detectadas por día en los últimos 7 días con fotos aptas") +
       (viejo ? "" : kpi("Datos al", fmtFecha(a.datos_al), "bien", "Hace " + a.antiguedad_dias + " día(s)")) + kAlertas;
     $("#graf-tit").textContent = tituloActividad(a);
-    $("#graf-que").textContent = "Actividad observada por la cámara: personas detectadas e índice de cambio por día";
-    $("#graf").innerHTML = graficoActividad(a);
+    $("#graf-que").textContent = "Actividad observada por la cámara: personas detectadas e índice de cambio por día" + rangoTxt();
+    var aF = Object.assign({}, a, { serie: a.serie.filter(function (d) { return enRango(d.f) }) });   /* filtro de período */
+    $("#graf").innerHTML = aF.serie.length || !a.serie.length ? graficoActividad(aF)
+      : sinDatosRango(" Este gráfico cubre los últimos " + a.serie.length + " días del registro (hasta el " + fmtFecha(a.serie[a.serie.length - 1].f) + ").");
     $$("#graf [data-f]").forEach(function (x) { x.onclick = function () { verDia(x.dataset.f, true) } });
   }
   $("#kpis").classList.toggle("viejo", viejo);
@@ -548,12 +777,13 @@ function pintarResumen() {
 
 /* ---------- IMÁGENES ---------- */
 function pintarImagenes() {
-  var vacio = '<p class="vacio-msg">No hay imágenes. Ejecute <code>python backend/make_data.py</code>.</p>';
-  var ult = S.porDia || S.imagenes.slice(0, 4);   /* última foto de cada uno de los últimos 4 días con fotos */
+  var filt = filtrando("imagenes");
+  var vacio = filt ? '<p class="vacio-msg">Ninguna foto cumple los filtros elegidos.</p>' : '<p class="vacio-msg">No hay imágenes. Ejecute <code>python backend/make_data.py</code>.</p>';
+  var ult = S.porDia || S.imagenes.slice(0, 4);   /* última foto de cada uno de los últimos 4 días con fotos (con filtros: del período) */
   $("#ultimas").innerHTML = ult.map(function (im) { return tarjetaFoto(im, false) }).join("") || vacio;
   $("#galeria").innerHTML = S.imagenes.map(function (im) { return tarjetaFoto(im, true) }).join("") || vacio;
-  $("#img-n").textContent = S.imagenes.length ? "(" + S.imagenes.length + ")" : "";
-  var u = S.imagenes[0];
+  $("#img-n").textContent = S.imagenes.length ? "(" + S.imagenes.length + (filt ? " con los filtros" : "") + ")" : filt ? "(ninguna con los filtros)" : "";
+  var u = S.ultimaFoto || S.imagenes[0];   /* la síntesis no cambia con los filtros: siempre la última captura real */
   sintesis("imagenes", u ? "Última captura: " + diaSemana(u.fecha) + " " + fmtFecha(u.fecha) + (u.hora ? " · " + u.hora : "") + ". Incluye el antes y después de la obra."
     : "Todavía no se han recibido imágenes de la cámara.", !u);
   enlazarFotos($("#ultimas")); enlazarFotos($("#galeria"));
@@ -573,8 +803,7 @@ function pintarObs() {
   });
   if (S.diario) {
     pintarCalendario();  /* puntos de los días con observaciones */
-    sintesis("calendario", (abiertas ? abiertas + " observación(es) sin resolver" : S.obs.length ? "Todas las observaciones están resueltas" : "Sin observaciones registradas") +
-      " · seleccione un día para ver sus fotos y su registro", abiertas);
+    sintesis("calendario", (abiertas ? abiertas + " observación(es) sin resolver" : S.obs.length ? "Todas las observaciones están resueltas" : "Sin observaciones registradas"), abiertas);
   }
   if (S.diaSel && $("#dia-obs")) pintarDiaObs(S.diaSel);
 }
@@ -583,9 +812,8 @@ function cargarObs() { return api(A("/observaciones")).then(function (l) { S.obs
 /* Bloque de observaciones dentro del detalle del día: cuántas hay y los botones para verlas o anotar una nueva */
 function pintarDiaObs(f) {
   var n = obsDe(f).length;
-  $("#dia-obs").innerHTML = '<div class="fila" style="margin-top:12px">' +
-    '<button class="btn" id="obs-dia">Anotar observación de este día</button>' +
-    (n ? '<button id="obs-dia-ver">Observaciones de este día (' + n + ")</button>" : '<span class="mu">Sin observaciones este día.</span>') + "</div>";
+  $("#dia-obs").innerHTML = '<div class="obs-barra"><span class="mu">' + (n ? n + " observación(es) este día" : "Sin observaciones este día") + "</span>" +
+    (n ? '<button class="sm" id="obs-dia-ver">Ver</button>' : "") + '<button class="sm" id="obs-dia">Anotar observación</button></div>';
   $("#obs-dia").onclick = function () { formObs({ fecha: f }) };
   if (n) $("#obs-dia-ver").onclick = function () { listaObs(f) };
 }
@@ -655,6 +883,7 @@ function listaObs(f, filtro) {
 }
 $("#nueva-obs").onclick = function () { formObs({}) };
 $("#ver-obs").onclick = function () { listaObs() };
+$("#obs-nueva-cal").onclick = function () { formObs({}) };   /* propone el día abierto en el calendario */
 
 /* ---------- EMPRESA EJECUTORA ---------- */
 /* Respuesta de /contratista: empresas (cuentas asignadas), cruce (indicadores, días y alertas C-xx), cronograma, bitácora,
@@ -671,8 +900,9 @@ function planificadoA(acts, f) {
 /* Gráfico de tres series sobre las fechas del registro de la IA: cronograma de la empresa, avance reportado en la
    bitácora (puntos) y avance observado por la IA. Mismo lienzo que graficoAvance (common.js). */
 function graficoEmpresa(e) {
-  var serie = S.resumen ? S.resumen.serie : [];
-  if (!serie.length) return '<p class="vacio-msg">Sin registro de avance de la IA para comparar.</p>';
+  var todo = S.resumen ? S.resumen.serie : [], serie = todo.filter(function (r) { return enRango(r.f) });   /* filtro de período */
+  if (!todo.length) return '<p class="vacio-msg">Sin registro de avance de la IA para comparar.</p>';
+  if (serie.length < 2) return sinDatosRango();
   var n = serie.length, idx = {}, rep = {};
   serie.forEach(function (r, i) { idx[r.f] = i });
   e.bitacora.forEach(function (b) { if (b.avance_reportado != null && idx[b.fecha] != null) rep[idx[b.fecha]] = b.avance_reportado });
@@ -694,6 +924,12 @@ function graficoEmpresa(e) {
     '<span><i class="pt" style="background:var(--al)"></i>Reportado en bitácora</span>' + (medido ? '<span><i class="ln guion" style="border-color:var(--wa)"></i>Observado (IA)</span>' : '<span class="mu">Observado (IA): sin medición de avance</span>') + "</div>";
 }
 function pintarEmpresa(e) {
+  S.empresa = e;   /* para repintar al cambiar los filtros sin volver a pedirlo */
+  /* Filtros: la tabla día a día y la bitácora por período y tipo de día; los costos solo por período (no son días de obra).
+     Los indicadores y el título no se filtran: describen la obra a la fecha. */
+  var filt = filtrando("empresa"), diasF = (e.cruce.dias || []).filter(function (d) { return diaOk(d.fecha) }),
+      bitF = e.bitacora.filter(function (b) { return diaOk(b.fecha) }), costF = e.costos.costos.filter(function (c) { return enRango(c.fecha) });
+  var deTotal = function (n, t) { return "(" + n + (filt && n !== t ? " de " + t : "") + ")" };
   var x = e.cruce, k = e.costos, nombres = e.empresas.map(function (u) { return (u.empresa || u.nombre) + " (" + u.nombre + ", " + u.correo + (u.telefono ? ", " + u.telefono : "") + ")" + (u.activo ? "" : " · de baja") });
   $("#e-meta").textContent = nombres.length ? "Empresa: " + nombres.join(" · ") : "Esta obra no tiene una cuenta de la empresa ejecutora asignada (Administración → Contratistas).";
   if (!x.tiene_datos) {
@@ -729,8 +965,9 @@ function pintarEmpresa(e) {
     $("#e-alertas").innerHTML = x.alertas.length ? x.alertas.map(function (a) {
       return '<div class="alerta ' + a.gravedad + '"><b>' + esc(a.codigo) + " · " + esc(a.gravedad) + '</b> <span class="mu">· ' + esc(a.periodo) + "</span><div>" + esc(a.descripcion) + "</div></div>"
     }).join("") : '<p class="vacio-msg">Lo declarado por la empresa coincide con lo observado.</p>';
-    $("#e-dias").innerHTML = x.dias.length ? "<thead><tr><th>Fecha</th><th>Clima declarado</th><th class='num'>Personal declarado / IA</th><th>Maquinaria declarada / IA</th><th class='num'>Avance reportado / IA</th><th>Observación</th></tr></thead><tbody>" +
-      x.dias.slice().reverse().map(function (d) {
+    $("#e-dias").innerHTML = !diasF.length && x.dias.length ? '<tbody><tr><td class="vacio-msg">Ningún día cumple los filtros elegidos.</td></tr></tbody>'
+      : diasF.length ? "<thead><tr><th>Fecha</th><th>Clima declarado</th><th class='num'>Personal declarado / IA</th><th>Maquinaria declarada / IA</th><th class='num'>Avance reportado / IA</th><th>Observación</th></tr></thead><tbody>" +
+      diasF.slice().reverse().map(function (d) {
         return '<tr class="click' + (d.motivos.length ? " contradice" : "") + '" data-f="' + esc(d.fecha) + '"><td>' + diaSemana(d.fecha) + " " + fmtFecha(d.fecha) + "</td><td>" + esc(d.clima) + ' <span class="mu">(' + (d.apto ? "registro: apto" : "registro: no apto") + ")</span></td>" +
           '<td class="num cmp">' + d.personal + " / " + d.personal_ia + "</td><td>" + (d.maquinaria_operando ? "Operando" : "Sin operar") + " / " + (d.maquinaria_ia == null ? '<span class="mu">no medido</span>' : d.maquinaria_ia ? "Operando" : '<b>Sin operar</b>') + "</td>" +
           '<td class="num cmp">' + (d.avance_reportado == null ? "—" : d.avance_reportado + "%") + " / " + (d.avance_ia == null ? "—" : d.avance_ia + "%") + "</td><td>" + d.motivos.map(function (m) { return '<span class="motivo">' + esc(m) + "</span>" }).join("") + "</td></tr>"
@@ -739,19 +976,20 @@ function pintarEmpresa(e) {
     $$("#e-dias tr.click").forEach(function (tr) { tr.onclick = function () { if (S.diario && S.diario.registros.some(function (r) { return r.fecha === tr.dataset.f })) verDia(tr.dataset.f, true) } });
   }
   /* Detalle desplegable: bitácora completa, costos, cronograma y registro de cambios */
-  $("#e-nbit").textContent = "(" + e.bitacora.length + ")";
-  $("#e-bit").innerHTML = e.bitacora.length ? '<div class="tabla"><table><thead><tr><th>Fecha</th><th>Clima</th><th class="num">Personal</th><th>Maquinaria</th><th>Actividades</th><th>Incidentes</th><th>Registro</th></tr></thead><tbody>' +
-    e.bitacora.map(function (b) {
+  $("#e-nbit").textContent = deTotal(bitF.length, e.bitacora.length);
+  $("#e-bit").innerHTML = bitF.length ? '<div class="tabla"><table><thead><tr><th>Fecha</th><th>Clima</th><th class="num">Personal</th><th>Maquinaria</th><th>Actividades</th><th>Incidentes</th><th>Registro</th></tr></thead><tbody>' +
+    bitF.map(function (b) {
       return "<tr><td>" + fmtFecha(b.fecha) + "</td><td>" + esc(b.clima) + '</td><td class="num">' + b.personal + "</td><td>" + esc(b.maquinaria || "—") + (b.maquinaria_operando ? " · operando" : "") + "</td><td>" + esc(b.actividades) +
         (b.avance_reportado != null ? ' <span class="mu">(avance ' + b.avance_reportado + "%)</span>" : "") + "</td><td>" + esc(b.incidentes || "") + '</td><td class="mu">' + esc(String(b.creado).slice(0, 16)) +
         (b.dias_atraso > 1 ? '<br><span class="motivo">' + b.dias_atraso + " días tarde</span>" : "") + (b.actualizado ? "<br>corregida" : "") + "</td></tr>"
-    }).join("") + "</tbody></table></div>" : '<p class="vacio-msg">Sin entradas.</p>';
+    }).join("") + "</tbody></table></div>" : '<p class="vacio-msg">' + (e.bitacora.length ? "Ninguna entrada cumple los filtros elegidos." : "Sin entradas.") + "</p>";
   $("#e-ncost").textContent = k.presupuesto ? "(" + (k.pct_ejecutado) + "% ejecutado)" : "";
   $("#e-costos").innerHTML = (k.partidas.length ? '<div class="tabla"><table><thead><tr><th>Partida</th><th class="num">Presupuesto</th><th class="num">Ejecutado</th><th class="num">%</th></tr></thead><tbody>' +
     k.partidas.map(function (p) { return "<tr><td>" + esc(p.codigo + " · " + p.partida) + '</td><td class="num">' + colones(p.monto) + '</td><td class="num">' + colones(p.ejecutado) + '</td><td class="num">' + (p.pct == null ? "—" : p.pct + "%") + "</td></tr>" }).join("") +
     '</tbody></table></div><p class="mu">Monto del contrato: ' + colones(k.monto_contrato) + " · presupuesto por partidas: " + colones(k.presupuesto) + "</p>" : '<p class="vacio-msg">Sin presupuesto cargado.</p>') +
-    (k.costos.length ? '<div class="tabla"><table><thead><tr><th>Fecha</th><th>Partida</th><th>Tipo</th><th>Descripción</th><th>Documento</th><th class="num">Monto</th><th>Estado</th></tr></thead><tbody>' +
-      k.costos.map(function (c) { return "<tr><td>" + fmtFecha(c.fecha) + "</td><td>" + esc(c.partida) + "</td><td>" + esc(c.tipo) + "</td><td>" + esc(c.descripcion) + "</td><td>" + esc(c.documento || "") + '</td><td class="num">' + colones(c.monto) + "</td><td>" + (c.estado === "Anulado" ? '<span class="badge b-n" title="' + esc(c.motivo_anulacion) + '">Anulado</span>' : "Vigente") + "</td></tr>" }).join("") + "</tbody></table></div>" : "");
+    (!costF.length && k.costos.length ? '<p class="vacio-msg">Ningún costo registrado en el período elegido (' + k.costos.length + " en total).</p>" : "") +
+    (costF.length ? '<div class="tabla"><table><thead><tr><th>Fecha</th><th>Partida</th><th>Tipo</th><th>Descripción</th><th>Documento</th><th class="num">Monto</th><th>Estado</th></tr></thead><tbody>' +
+      costF.map(function (c) { return "<tr><td>" + fmtFecha(c.fecha) + "</td><td>" + esc(c.partida) + "</td><td>" + esc(c.tipo) + "</td><td>" + esc(c.descripcion) + "</td><td>" + esc(c.documento || "") + '</td><td class="num">' + colones(c.monto) + "</td><td>" + (c.estado === "Anulado" ? '<span class="badge b-n" title="' + esc(c.motivo_anulacion) + '">Anulado</span>' : "Vigente") + "</td></tr>" }).join("") + "</tbody></table></div>" : "");
   var cr = e.cronograma;
   $("#e-ncrono").textContent = cr.vigente ? "(" + cr.vigente.version + " · " + cr.versiones.length + " versión(es))" : "";
   $("#e-crono").innerHTML = cr.actividades.length ? '<div class="tabla"><table><thead><tr><th>Código</th><th>Actividad</th><th>Inicio</th><th>Fin</th><th class="num">Peso</th></tr></thead><tbody>' +
@@ -878,6 +1116,9 @@ var CONF = { alta: ["Alta", "b-g"], media: ["Media", "b-n"], baja: ["Baja", "b-o
 /* Valor con sufijo, o "—" si no hay dato */
 function n1(x, suf) { return x == null ? "—" : x + (suf || "") }
 function pintarClimaReal(c) {
+  S.climaReal = c;   /* para repintar al cambiar los filtros */
+  var diasF = c.dias.filter(function (d) { return diaOk(d.fecha) });   /* filtros de período y tipo de día */
+  /* OJO: aquí F es el diccionario de fuentes (nombre interno -> etiqueta), no el estado de los filtros */
   var aviso = function (t) { return '<p class="vacio-msg">' + esc(t) + "</p>" }, a = c.actual, F = c.fuentes || {};
   var nombres = {}; (c.dias || []).forEach(function (d) { Object.keys(d.por_fuente).forEach(function (k) { nombres[k] = 1 }) });
   /* columnas del registro: solo fuentes con historial observado (Meteosource gratuito solo aporta pronóstico) */
@@ -897,9 +1138,10 @@ function pintarClimaReal(c) {
         "</td><td>" + (d.apto_previsto === 0 ? '<span class="badge b-b">Lluvia fuerte</span>' : d.apto_previsto === 1 ? '<span class="badge b-g">Apto</span>' : "—") + "</td></tr>"
     }).join("") + "</tbody></table></div>" : aviso("Sin pronóstico guardado. Se obtiene al actualizar el clima (Administración → Clima).");
   $("#clima-rango").textContent = c.dias.length ? "· del " + fmtFecha(c.dias[0].fecha) + " al " + fmtFecha(c.dias[c.dias.length - 1].fecha) : "";
-  $("#clima-cruce").innerHTML = c.dias.length ? '<div class="tabla"><table><thead><tr><th>Fecha</th><th class="num">Lluvia registrada</th><th>Origen</th><th>Confianza</th>' +
+  $("#clima-cruce").innerHTML = !diasF.length && c.dias.length ? aviso("Ningún día del registro cumple los filtros elegidos (" + c.dias.length + " días en total).")
+    : c.dias.length ? '<div class="tabla"><table><thead><tr><th>Fecha</th><th class="num">Lluvia registrada</th><th>Origen</th><th>Confianza</th>' +
     cols.map(function (k) { return '<th class="num">' + esc(F[k]) + "</th>" }).join("") + '<th class="num">Máx/Mín</th><th>Día apto</th></tr></thead><tbody>' +
-    c.dias.slice().reverse().map(function (d) {
+    diasF.slice().reverse().map(function (d) {
       var apto = d.apto_trabajo === 1 ? '<span class="badge b-g">Sí</span>' : d.apto_trabajo === 0 ? '<span class="badge b-b">No (lluvia)</span>' : '<span class="badge b-n">Sin certeza</span>';
       var cf = CONF[d.confianza] || ["—", "b-n"];
       return "<tr><td>" + diaSemana(d.fecha) + " " + fmtFecha(d.fecha) + '</td><td class="num"><b>' + n1(d.lluvia_mm, " mm") + "</b></td><td>" + esc(d.fuente) + "</td>" +
@@ -922,15 +1164,44 @@ function cargarClimaReal() { return api(A("/clima-real")).then(pintarClimaReal).
 
 /* "Periodo del registro de cámara": clima de las columnas de diario.csv (ya reemplazado por el real donde exista).
    Gráfico SVG propio: barras de lluvia (escala izquierda, mín. 5 mm) y línea de temperatura máxima (escala derecha 10-30 °C). */
+/* Resumen del clima de un período (mismos cálculos que metrics.clima del backend), para cuando se filtra por fecha */
+function resumenClima(R) {
+  var reg = R.filter(function (r) { return r.hay_registro });
+  var prom = function (k, dec) { var v = R.map(function (r) { return r[k] }).filter(function (x) { return x != null }); return v.length ? Math.round(v.reduce(function (s, x) { return s + x }, 0) / v.length * dec) / dec : null };
+  return { dias: R.length, dias_lluvia: R.filter(function (r) { return r.lluvia_mm > 0 }).length,
+    lluvia_total: Math.round(R.reduce(function (s, r) { return s + (r.lluvia_mm || 0) }, 0) * 10) / 10,
+    dias_aptos: reg.filter(function (r) { return r.apto_trabajo }).length, dias_habiles: reg.length,
+    temp_max_prom: prom("temp_max", 10), temp_min_prom: prom("temp_min", 10), humedad_prom: prom("humedad", 1) };
+}
+/* Días no aptos por lluvia, en cuáles igual se trabajó, y días hábiles sin personas que la lluvia no explica */
+function cruceLluvia(R, U) {
+  var noAptos = R.filter(function (r) { return r.lluvia_mm >= U });
+  return { noAptos: noAptos, conGente: noAptos.filter(function (r) { return r.hay_registro && r.personas_max > 0 }),
+    /* días hábiles (sin domingos) con fotos aptas, sin personas y sin lluvia fuerte */
+    sinExplicar: R.filter(function (r) { return r.hay_registro && !(r.personas_max > 0) && r.lluvia_mm < U && new Date(r.fecha + "T12:00").getDay() !== 0 }) };
+}
 function pintarClima() {
-  var c = S.diario.clima, R = S.diario.registros;
-  $("#clima-texto").textContent = c.texto;
-  if (R.length) $("#clima-per-rango").textContent = "· del " + fmtFecha(R[0].fecha) + " al " + fmtFecha(R[R.length - 1].fecha);
+  var c0 = S.diario.clima, todos = S.diario.registros, U = c0.umbral_mm || 5, conFecha = activoEn("fecha"), conTipo = activoEn("tipo");
+  var R = todos.filter(function (r) { return enRango(r.fecha) });   /* filtro de período; el tipo de día solo atenúa (el eje sigue siendo continuo) */
+  /* La síntesis siempre habla del período completo: es el hallazgo de la pestaña */
+  var T = cruceLluvia(todos, U);
+  sintesis("clima", (T.noAptos.length ? T.noAptos.length + " de " + todos.length + " días con lluvia fuerte (≥ " + U + " mm)" : "Ningún día con lluvia fuerte en el período") +
+    (T.sinExplicar.length ? " · " + T.sinExplicar.length + " día(s) hábiles sin personas que la lluvia no explica" : ""), T.sinExplicar.length >= 3);
+  if (!R.length) {
+    $("#clima-per-rango").textContent = "· " + textoPeriodo();
+    $("#clima-texto").textContent = "Ningún día del registro de cámara en el período elegido.";
+    ["#clima-kpis", "#clima-graf", "#clima-cruce-txt"].forEach(function (s) { $(s).innerHTML = "" });
+    return;
+  }
+  var c = conFecha ? resumenClima(R) : c0;
+  $("#clima-per-rango").textContent = "· del " + fmtFecha(R[0].fecha) + " al " + fmtFecha(R[R.length - 1].fecha) + (conFecha ? " (período elegido)" : "");
+  $("#clima-texto").textContent = conFecha ? "En el período elegido llovió " + c.dias_lluvia + " día(s) (" + Math.round(c.lluvia_total) + " mm en total). " +
+    c.dias_aptos + " de " + c.dias_habiles + " días con registro de la cámara tuvieron clima apto para trabajar." : c0.texto;
   $("#clima-kpis").innerHTML = kpi("Días con lluvia", c.dias_lluvia + " de " + c.dias) + kpi("Lluvia acumulada", c.lluvia_total + " mm") +
-    kpi("Días hábiles aptos", c.dias_aptos + " de " + c.dias_habiles) + kpi("Temp. máx / mín", c.temp_max_prom + "° / " + c.temp_min_prom + "°") + kpi("Humedad promedio", c.humedad_prom + "%");
+    kpi("Días hábiles aptos", c.dias_aptos + " de " + c.dias_habiles) + kpi("Temp. máx / mín", n1(c.temp_max_prom, "°") + " / " + n1(c.temp_min_prom, "°")) + kpi("Humedad promedio", n1(c.humedad_prom, "%"));
   /* Gráfico (VIS-04). Escala de lluvia de 0 al tope (máx. 30 mm o la lluvia máxima si es menor, mín. 3 × umbral):
      así la línea del umbral se ve; las barras recortadas llevan muesca. Franja de abajo: personas detectadas. */
-  var U = c.umbral_mm || 5, n = R.length, W = 960, x0 = 46, x1 = 950, bw = (x1 - x0) / n, base = 150, alto = 130;
+  var n = R.length, W = 960, x0 = 46, x1 = 950, bw = (x1 - x0) / n, base = 150, alto = 130;
   var maxL = Math.max.apply(null, R.map(function (r) { return r.lluvia_mm || 0 })), tope = Math.max(3 * U, Math.min(30, Math.ceil(maxL)));
   var yL = function (v) { return base - alto * Math.min(v, tope) / tope };
   var op = function (r) { return r.lluvia_mm >= U ? 1 : 0.35 };   /* mismo color; tenue si no llega al umbral */
@@ -938,9 +1209,10 @@ function pintarClima() {
   var out = [];
   R.forEach(function (r, i) {
     var x = x0 + i * bw, w = Math.max(bw - (bw > 4 ? 1 : 0), 1), v = r.lluvia_mm || 0, a = act(r);
-    if (v > 0) out.push('<rect x="' + x.toFixed(1) + '" y="' + yL(v).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + (base - yL(v)).toFixed(1) + '" fill="var(--cl)" opacity="' + op(r) + '"/>');
+    var k = conTipo && !tipoOk(r.fecha) ? 0.2 : 1;   /* filtro de tipo de día: los que no cumplen quedan atenuados */
+    if (v > 0) out.push('<rect x="' + x.toFixed(1) + '" y="' + yL(v).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + (base - yL(v)).toFixed(1) + '" fill="var(--cl)" opacity="' + (op(r) * k) + '"/>');
     if (v > tope) out.push('<rect x="' + x.toFixed(1) + '" y="' + (yL(v) + 5) + '" width="' + w.toFixed(1) + '" height="2" fill="var(--card)"/>');   /* muesca: recortada */
-    if (a) out.push('<rect x="' + x.toFixed(1) + '" y="' + (base + 6) + '" width="' + w.toFixed(1) + '" height="8" fill="' + a + '"' + (a === "var(--mu)" ? ' opacity=".45"' : "") + "/>");
+    if (a) out.push('<rect x="' + x.toFixed(1) + '" y="' + (base + 6) + '" width="' + w.toFixed(1) + '" height="8" fill="' + a + '" opacity="' + ((a === "var(--mu)" ? 0.45 : 1) * k) + '"/>');
     out.push('<rect class="dia-hit" data-f="' + r.fecha + '" x="' + x.toFixed(1) + '" y="' + (base - alto) + '" width="' + Math.max(bw, 1).toFixed(1) + '" height="' + (alto + 20) + '" fill="transparent"><title>' +
       fmtFecha(r.fecha) + ": " + v + " mm" + (v >= U ? " (no apto)" : "") + (r.hay_registro ? " · " + r.personas_max + " persona(s) como máximo" : " · sin fotos aptas") + "</title></rect>");
   });
@@ -952,53 +1224,70 @@ function pintarClima() {
     '<g font-size="12" fill="var(--mu)" font-family="sans-serif">' + et + '<text x="0" y="' + (base - alto + 4) + '">' + tope + ' mm</text><text x="0" y="' + (yL(U) + 4) + '">' + U + ' mm</text>' +
     '<text x="0" y="' + (base + 4) + '">0</text><text x="0" y="' + (base + 15) + '" font-size="10">gente</text></g></svg></div>' +
     '<div class="leg"><span><i style="background:var(--cl)"></i>Lluvia ≥ ' + U + ' mm: día no apto</span><span><i style="background:var(--cl);opacity:.35"></i>Lluvia menor</span>' +
-    '<span><i style="background:var(--ok)"></i>Se vieron personas</span><span><i style="background:var(--mu);opacity:.45"></i>Sin personas detectadas</span><span>Franja vacía: sin fotos aptas</span></div>';
+    '<span><i style="background:var(--ok)"></i>Se vieron personas</span><span><i style="background:var(--mu);opacity:.45"></i>Sin personas detectadas</span><span>Franja vacía: sin fotos aptas</span>' +
+    (conTipo ? '<span class="mu">Atenuados: días que no son del tipo elegido</span>' : "") + "</div>";
   $$("#clima-graf [data-f]").forEach(function (x) { x.onclick = function () { verDia(x.dataset.f, true) } });
   $("#clima-graf .graf-scroll").scrollLeft = 1e6;
-  /* Variable derivada (P3): de los días no aptos, en cuántos igual se trabajó; y días sin personas que la lluvia no explica */
-  var noAptos = R.filter(function (r) { return r.lluvia_mm >= U }), conGente = noAptos.filter(function (r) { return r.hay_registro && r.personas_max > 0 });
-  /* días hábiles (sin domingos) con fotos aptas, sin personas y sin lluvia fuerte */
-  var sinExplicar = R.filter(function (r) { return r.hay_registro && !(r.personas_max > 0) && r.lluvia_mm < U && new Date(r.fecha + "T12:00").getDay() !== 0 });
-  sintesis("clima", (noAptos.length ? noAptos.length + " de " + R.length + " días con lluvia fuerte (≥ " + U + " mm)" : "Ningún día con lluvia fuerte en el período") +
-    (sinExplicar.length ? " · " + sinExplicar.length + " día(s) hábiles sin personas que la lluvia no explica" : ""), sinExplicar.length >= 3);
-  $("#clima-cruce-txt").textContent = noAptos.length ? "De " + noAptos.length + " días con lluvia de " + U + " mm o más, en " + conGente.length + " igual se vieron personas trabajando. " +
+  /* Variable derivada (P3), del período mostrado: de los días no aptos, en cuántos igual se trabajó; y días sin personas que la lluvia no explica */
+  var X = cruceLluvia(R, U), noAptos = X.noAptos, conGente = X.conGente, sinExplicar = X.sinExplicar;
+  $("#clima-cruce-txt").textContent = (conFecha ? "En el período elegido: " : "") + (noAptos.length ? "De " + noAptos.length + " días con lluvia de " + U + " mm o más, en " + conGente.length + " igual se vieron personas trabajando. " +
     (sinExplicar.length ? sinExplicar.length + " día(s) hábiles sin personas detectadas no tuvieron lluvia que lo explique (revíselos: el detector puede no verlas si el área está oscura o tapada)."
       : "Ningún día hábil sin personas detectadas quedó sin lluvia que lo explique.")
-    : "Ningún día del período llegó a " + U + " mm de lluvia: la lluvia no explica días sin trabajo.";
+    : "Ningún día del período llegó a " + U + " mm de lluvia: la lluvia no explica días sin trabajo.");
 }
 
 /* ---------- CALENDARIO ---------- */
 /* Un mes a la vez (S.mes). Semana empieza en domingo (getDay); los días sin registro se muestran atenuados.
    mesesConDatos(): meses del registro, en orden; el selector y ◀ ▶ solo se mueven entre ellos. */
 function mesesConDatos() {
-  var m = {}; S.diario.registros.forEach(function (r) { m[r.fecha.slice(0, 7)] = 1 }); return Object.keys(m).sort();
+  /* con filtro de período: solo los meses que se cruzan con él */
+  var m = {}, m0 = F.desde ? F.desde.slice(0, 7) : "", m1 = F.hasta ? F.hasta.slice(0, 7) : "9999";
+  S.diario.registros.forEach(function (r) { var k = r.fecha.slice(0, 7); if (k >= m0 && k <= m1) m[k] = 1 }); return Object.keys(m).sort();
 }
-/* Mes inicial: el mes en curso si tiene datos; si no, el último mes con datos */
+/* Mes inicial: el mes en curso si tiene datos; si no, el último mes con datos (sin meses en el período: el último del registro) */
 function mesInicial() {
-  var ms = mesesConDatos(), hoy = new Date(), actual = hoy.getFullYear() + "-" + ("0" + (hoy.getMonth() + 1)).slice(-2);
+  var ms = mesesConDatos(), hoy = new Date(), actual = hoy.getFullYear() + "-" + ("0" + (hoy.getMonth() + 1)).slice(-2), R = S.diario.registros;
+  if (!ms.length) return R[R.length - 1].fecha.slice(0, 7);
   return ms.indexOf(actual) >= 0 ? actual : ms[ms.length - 1];
 }
 function pintarCalendario() {
-  var R = S.diario.registros, porFecha = {}, ms = mesesConDatos(), ym = S.mes, pos = ms.indexOf(ym);
-  R.forEach(function (r) { porFecha[r.fecha] = r });
-  $("#cal-leg").innerHTML = Object.keys(ESTADOS).map(function (k) { return '<span><i class="sw st-' + k + '"></i>' + ESTADOS[k][0] + "</span>" }).join("");
-  $("#mes-sel").innerHTML = ms.map(function (x) { return '<option value="' + x + '"' + (x === ym ? " selected" : "") + ">" + MESES[+x.slice(5) - 1] + " " + x.slice(0, 4) + "</option>" }).join("");
-  $("#mes-ant").disabled = pos <= 0; $("#mes-sig").disabled = pos >= ms.length - 1;
+  var R = S.diario.registros, porFecha = S.regPorFecha, ms = mesesConDatos(), ym = S.mes;
+  if (!ms.length) {   /* ningún mes con registro en el período elegido */
+    $("#meses").innerHTML = sinDatosRango(); $("#mes-sel").innerHTML = ""; $("#cal-mes").textContent = ""; $("#cal-leg").innerHTML = "";
+    $("#mes-ant").disabled = $("#mes-sig").disabled = true; return;
+  }
+  /* el mes mostrado puede quedar fuera del período (se abrió un día desde Registros o Empresa): se agrega al selector */
+  var opts = ms.indexOf(ym) < 0 ? ms.concat([ym]).sort() : ms;
+  $("#mes-sel").innerHTML = opts.map(function (x) { return '<option value="' + x + '"' + (x === ym ? " selected" : "") + ">" + MESES[+x.slice(5) - 1] + " " + x.slice(0, 4) + "</option>" }).join("");
+  $("#mes-ant").disabled = !ms.some(function (m) { return m < ym }); $("#mes-sig").disabled = !ms.some(function (m) { return m > ym });
   var y = +ym.slice(0, 4), m = +ym.slice(5) - 1, primero = new Date(y, m, 1).getDay(), dias = new Date(y, m + 1, 0).getDate(), celdas = "";
   for (var i = 0; i < primero; i++) celdas += '<span class="dia vacio"></span>';
   for (var d = 1; d <= dias; d++) {
     var f = ym + "-" + (d < 10 ? "0" : "") + d, r = porFecha[f];
+    if (r && !enRango(f)) r = null;   /* fuera del período elegido: como un día sin registro */
     var nObs = obsDe(f).length;  /* días con observaciones: punto (clase con-obs) y aviso en el título */
-    celdas += r ? '<button class="dia st-' + estadoDia(r) + (S.diaSel === f ? " sel" : "") + (nObs ? " con-obs" : "") + '" data-f="' + f + '" title="' + fmtFecha(f) + ": " + ESTADOS[estadoDia(r)][0] +
+    celdas += r ? '<button class="dia st-' + estadoDia(r) + (S.diaSel === f ? " sel" : "") + (nObs ? " con-obs" : "") + (tipoOk(f) ? "" : " apagado") + '" data-f="' + f + '" title="' + fmtFecha(f) + ": " + ESTADOS[estadoDia(r)][0] +
       (nObs ? " · " + nObs + " observación(es)" : "") + '">' + d + "</button>" : '<span class="dia fuera">' + d + "</span>";
   }
   $("#meses").innerHTML = '<div class="cal">' + DOW.map(function (x) { return '<span class="dow">' + x + "</span>" }).join("") + celdas + "</div>";
-  $$("#meses [data-f]").forEach(function (b) { b.onclick = function () { verDia(b.dataset.f, false) } });
+  /* Resumen del mes y leyenda: solo los estados que aparecen en este mes (menos ruido que la lista completa) */
+  var delMes = R.filter(function (r) { return r.fecha.slice(0, 7) === ym && enRango(r.fecha) }), cuenta = {}, conObs = 0;
+  delMes.forEach(function (r) { var e = estadoDia(r); cuenta[e] = (cuenta[e] || 0) + 1; if (obsDe(r.fecha).length) conObs++ });
+  var conFotos = delMes.filter(function (r) { return r.hay_registro }).length, delTipo = delMes.filter(function (r) { return tipoOk(r.fecha) }).length;
+  $("#cal-mes").textContent = conFotos + " día(s) con registro de la cámara" + (activoEn("fecha") ? " en el período elegido" : "") +
+    (activoEn("tipo") ? " · " + delTipo + " del tipo elegido (los demás, atenuados)" : "") + (conObs ? " · " + conObs + " con observaciones" : "");
+  $("#cal-leg").innerHTML = Object.keys(ESTADOS).filter(function (k) { return cuenta[k] }).map(function (k) {
+    return '<span><i class="sw st-' + k + '"></i>' + ESTADOS[k][0] + " (" + cuenta[k] + ")</span>" }).join("") +
+    (conObs ? '<span><i class="pto-obs"></i>Con observaciones</span>' : "");
+  /* En celular (una columna) el detalle queda debajo del calendario: al tocar un día se baja hasta él */
+  $$("#meses [data-f]").forEach(function (b) { b.onclick = function () {
+    verDia(b.dataset.f, false); if (innerWidth <= 860) $("#dia-det").scrollIntoView({ behavior: "smooth" }) } });
 }
 /* Cambiar de mes: delta -1 / +1 (◀ ▶) o un mes elegido en el selector */
 function irMes(ym) { S.mes = ym; pintarCalendario() }
-$("#mes-ant").onclick = function () { var ms = mesesConDatos(); irMes(ms[Math.max(0, ms.indexOf(S.mes) - 1)]) };
-$("#mes-sig").onclick = function () { var ms = mesesConDatos(); irMes(ms[Math.min(ms.length - 1, ms.indexOf(S.mes) + 1)]) };
+/* ◀ ▶: el mes con datos (dentro del período filtrado) anterior o siguiente al mostrado */
+$("#mes-ant").onclick = function () { var a = mesesConDatos().filter(function (m) { return m < S.mes }); if (a.length) irMes(a[a.length - 1]) };
+$("#mes-sig").onclick = function () { var a = mesesConDatos().filter(function (m) { return m > S.mes }); if (a.length) irMes(a[0]) };
 $("#mes-sel").onchange = function () { irMes(this.value) };
 /* Día que se abre al cargar: el último del mes inicial con fotos (aptas o no); si no hay, el último del mes */
 function diaInicial() {
@@ -1012,18 +1301,26 @@ function val(v, suf) { return v == null ? "—" : v + (suf || "") }
 function verDia(f, desplazar) {
   S.diaSel = f; S.mes = f.slice(0, 7); pintarCalendario();  /* desde Registros o Empresa: el calendario salta al mes del día */
   var r = S.diario.registros.filter(function (x) { return x.fecha === f })[0], sinMedir = [];
-  $("#dia-det").innerHTML = "<h3>" + diaSemana(f) + " " + fmtFecha(f) + "</h3>" + badgeDia(r) +
-    (r.hay_registro ? '<div class="tabla" style="margin-top:10px"><table>' +
+  /* Días navegables con ◀ ▶: los que tienen fotos (aptas o no), en orden */
+  var nav = S.diario.registros.filter(function (x) { return x.hay_registro || x.calidad }).map(function (x) { return x.fecha }),
+      k = nav.indexOf(f), ant = k > 0 ? nav[k - 1] : null, sig = k >= 0 && k < nav.length - 1 ? nav[k + 1] : null;
+  var DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+  $("#dia-det").innerHTML = '<div class="dia-cab"><div><h3>' + DIAS[new Date(f + "T12:00").getDay()] + " " + fmtFecha(f) + "</h3>" + badgeDia(r) + "</div>" +
+    '<div class="dia-nav"><button class="redondo" id="dia-ant" aria-label="Día anterior con fotos"' + (ant ? ' title="' + fmtFecha(ant) + '"' : " disabled") + ">◀</button>" +
+    '<button class="redondo" id="dia-sig" aria-label="Día siguiente con fotos"' + (sig ? ' title="' + fmtFecha(sig) + '"' : " disabled") + ">▶</button></div></div>" +
+    '<div id="dia-obs"></div>' +   /* observaciones del día: pintarDiaObs (contador + botones que abren las ventanas) */
+    (r.hay_registro ? '<div class="datos-dia">' +
       [["Fotos del día", val(r.fotos)], ["Personas (prom / máx)", r.personas_prom + " / " + r.personas_max], ["Maquinaria", r.maquinaria || "—"], ["Horas en sitio / efectivas", r.horas_sitio + " / " + r.horas_efectivas],
        ["Tiempo muerto", val(r.tiempo_muerto_h, " h")], ["Lluvia · temp. máx", r.lluvia_mm + " mm · " + val(r.temp_max, "°C")], ["Confianza mínima", r.confianza_min == null ? "—" : Math.round(r.confianza_min * 100) + "%"],
        ["Avance previsto / observado", val(r.avance_previsto, "%") + " / " + val(r.avance_observado, "%")]]
-        .filter(function (x) { return !/^[—\s/·°Cmh%]*$/.test(x[1]) || (sinMedir.push(x[0]), false) })   /* filas sin ningún dato: se nombran abajo */
-        .map(function (x) { return "<tr><th>" + x[0] + '</th><td class="num">' + esc(x[1]) + "</td></tr>" }).join("") + "</table></div>" +
+        .filter(function (x) { return !/^[—\s/·°Cmh%]*$/.test(x[1]) || (sinMedir.push(x[0]), false) })   /* datos vacíos: se nombran abajo */
+        .map(function (x) { return "<div><b>" + esc(x[1]) + "</b><span>" + x[0] + "</span></div>" }).join("") + "</div>" +
       (sinMedir.length ? '<p class="mu" style="margin:6px 0 0">No se miden en esta obra: ' + sinMedir.join(", ").toLowerCase() + ".</p>" : "")
       : r.calidad ? '<p class="vacio-msg">La cámara tomó ' + r.fotos_total + " foto(s), pero ninguna sirve para el análisis: <b>" + esc(r.calidad) + "</b>.</p>"
       : '<p class="vacio-msg">Sin registro de cámara este día.</p>') +
-    '<div id="dia-fotos"><p class="mu">Cargando fotos del día…</p></div>' +
-    '<div id="dia-obs"></div>';  /* observaciones del día: pintarDiaObs (contador + botones que abren las ventanas) */
+    '<div id="dia-fotos"><p class="mu">Cargando fotos del día…</p></div>';
+  if (ant) $("#dia-ant").onclick = function () { verDia(ant, false) };
+  if (sig) $("#dia-sig").onclick = function () { verDia(sig, false) };
   pintarDiaObs(f);
   if (desplazar) irA("calendario");
   /* Las fotos del día se piden aparte (la galería solo trae las últimas): todas las del día, en orden de hora.
@@ -1066,7 +1363,8 @@ $("#dia-det").addEventListener("keydown", function (e) {
 
 /* ---------- REGISTROS ---------- */
 function pintarRegistros() {
-  var solo = $("#solo-reg").checked, todos = S.diario.registros.filter(function (r) { return !solo || r.hay_registro }).slice().reverse();
+  /* "Solo días con registro" + filtros de la barra (período y tipo de día) */
+  var solo = $("#solo-reg").checked, todos = S.diario.registros.filter(function (r) { return (!solo || r.hay_registro) && diaOk(r.fecha) }).slice().reverse();
   var R = todos.slice(0, S.regN);  /* los más recientes primero: por defecto 7 días */
   /* Definición de columnas: [título, campo] (texto: número alineado a la derecha) o [título, función(fila) -> HTML] */
   var cols = [["Fecha", function (r) { return diaSemana(r.fecha) + " " + fmtFecha(r.fecha) }], ["Estado", badgeDia], ["Pers. prom", "personas_prom"], ["Pers. máx", "personas_max"],
@@ -1077,7 +1375,8 @@ function pintarRegistros() {
   sintesis("registros", conReg.length ? conReg.length + " día(s) con registro de la IA, del " + fmtFecha(conReg[0].fecha) + " al " + fmtFecha(conReg[conReg.length - 1].fecha) + " · PDF y Excel"
     : "Sin días con registro de la IA.");
   $("#tabla").innerHTML = "<thead><tr>" + cols.map(function (c) { return "<th" + (typeof c[1] === "string" ? ' class="num"' : "") + ">" + c[0] + "</th>" }).join("") + "</tr></thead><tbody>" +
-    R.map(function (r) { return '<tr class="click" data-f="' + r.fecha + '">' + cols.map(function (c) { return typeof c[1] === "string" ? '<td class="num">' + esc(r[c[1]]) + "</td>" : "<td>" + c[1](r) + "</td>" }).join("") + "</tr>" }).join("") + "</tbody>";
+    (R.length ? R.map(function (r) { return '<tr class="click" data-f="' + r.fecha + '">' + cols.map(function (c) { return typeof c[1] === "string" ? '<td class="num">' + esc(r[c[1]]) + "</td>" : "<td>" + c[1](r) + "</td>" }).join("") + "</tr>" }).join("")
+      : '<tr><td colspan="' + cols.length + '" class="vacio-msg">Ningún día cumple los filtros elegidos.</td></tr>') + "</tbody>";
   $$("#tabla tr.click").forEach(function (tr) { tr.onclick = function () { verDia(tr.dataset.f, true) } });
   /* Pie: cuántos se ven y botones para ver más (de a 7 o todos) o volver a los últimos 7 */
   $("#reg-mas").innerHTML = '<span class="mu">Mostrando ' + R.length + " de " + todos.length + " día(s)</span>" +
@@ -1171,11 +1470,13 @@ function alertasTodas() {
   return obra.concat(S.camara ? S.camara.alertas : []).sort(function (a, b) { return peso(b) - peso(a) });
 }
 function pintarBandeja() {
-  var L = alertasTodas(), altas = L.filter(function (a) { return a.gravedad === "ALTA" }).length, venc = L.filter(function (a) { return a.vencida }).length;
-  $("#bandeja-sub").textContent = L.length ? L.length + " activa(s) · " + altas + " de gravedad alta · " + venc + " vencida(s)" + (S.camara ? "" : " · cargando las de la cámara…") : "";
+  /* T = todas las activas; L = las que dejan los filtros de gravedad y familia (barra de filtros) */
+  var T = alertasTodas(), L = alertasFiltradas(T, true), filt = L.length !== T.length || activoEn("alertas", "resumen");
+  var altas = L.filter(function (a) { return a.gravedad === "ALTA" }).length, venc = L.filter(function (a) { return a.vencida }).length;
+  $("#bandeja-sub").textContent = T.length ? (filt ? L.length + " de " + T.length + " activa(s) con el filtro" : L.length + " activa(s)") + " · " + altas + " de gravedad alta · " + venc + " vencida(s)" + (S.camara ? "" : " · cargando las de la cámara…") : "";
   /* Las 3 más graves; el resto con un botón (si solo sobra una, se muestra: el botón ocuparía lo mismo) */
   var N = 3, todas = S.bandejaTodas || L.length <= N + 1;
-  pintarAlertas("#alertas", todas ? L : L.slice(0, N), "Sin alertas activas.", true);
+  pintarAlertas("#alertas", todas ? L : L.slice(0, N), T.length ? "Ninguna alerta cumple el filtro." : "Sin alertas activas.", true);
   if (L.length > N + 1) {
     $("#alertas").insertAdjacentHTML("beforeend", '<p style="margin:10px 0 0"><button class="sm" id="bandeja-mas">' +
       (S.bandejaTodas ? "Mostrar solo las 3 más graves" : "Ver las otras " + (L.length - N) + " alertas") + "</button></p>");
@@ -1268,8 +1569,24 @@ function recargarAlertas() {
 /* ---------- SALUD DE LA CÁMARA ---------- */
 /* S.camara = respuesta de /salud-camara (backend/src/salud_camara.py, resumen): dias [{fecha, fotos, horas[24], aptas,
    curadas, motivo, cobertura}], huecos, horario, cambios_encuadre y alertas S-xx (mismo formato que las A-xx). */
+/* Vista de S.camara con los filtros: días del período y, con filtro de horario, solo las horas de esa franja (las fotos
+   del día se recuentan con esas horas; sin la franja completa no se puede comparar con las "esperadas", que se ocultan).
+   La calidad (aptas / curadas) es del día completo: el backend no la da por hora. */
+function camaraVista() {
+  var c = S.camara, fr = F.franja;
+  var dentro = function (h) { return fr === "todo" || ((h >= JORNADA[0] && h < JORNADA[1]) === (fr === "jornada")) };
+  var dias = c.dias.filter(function (d) { return enRango(d.fecha) }).map(function (d) {
+    if (fr === "todo") return d;
+    var horas = d.horas.map(function (v, h) { return dentro(h) ? v : 0 });
+    return Object.assign({}, d, { horas: horas, fotos: horas.reduce(function (s, v) { return s + v }, 0), cobertura: null });
+  });
+  var solapa = function (x) { return (!F.hasta || x.desde <= F.hasta) && (!F.desde || x.hasta >= F.desde) };   /* hueco que toca el período */
+  return Object.assign({}, c, { dias: dias, esperadas_dia: fr === "todo" ? c.esperadas_dia : null, franja: fr === "todo" ? null : fr,
+    huecos: c.huecos.filter(solapa),
+    dias_sin_fotos_total: activoEn("fecha") ? c.dias.filter(function (d) { return enRango(d.fecha) && !d.fotos }).length : c.dias_sin_fotos_total });
+}
 function pintarCamara() {
-  var c = S.camara, h = c.horario;
+  var c = S.camara, h = c.horario, v = S.camVista = camaraVista();   /* c: indicadores y título (a la fecha); v: lo filtrado */
   var origen = { configurado: "configurado", observado: "observado (no configurado)", "24 h": "24 h (no configurado)" }[h.origen];
   $("#cam-kpis").innerHTML = c.hay_fotos ?
     kpi("Última foto", fmtFecha(c.ultima_foto) + " " + c.ultima_foto.slice(11), c.dias_sin_fotos > 2 ? "mal" : "bien", "Hace " + c.dias_sin_fotos + " día(s)") +
@@ -1279,11 +1596,12 @@ function pintarCamara() {
     kpi("Cobertura últimos 7 días", c.cobertura_7d == null ? "—" : c.cobertura_7d + "%", c.cobertura_7d != null && c.cobertura_7d < 60 ? "mal" : "", "Fotos recibidas ÷ esperadas en el horario de captura") +
     kpi("Fotos registradas", c.total_fotos.toLocaleString("es-CR"), "", "Del " + fmtFecha(c.desde) + " al " + fmtFecha(c.hasta))
     : '<div class="card" style="grid-column:1/-1"><p class="vacio-msg" style="margin:0">Todavía no se ha recibido ninguna foto de esta cámara.</p></div>';
-  pintarAlertas("#cam-alertas", c.alertas, "La cámara no tiene alertas.");
-  var g = c.dias.length ? mapaCamara(c) : null;
+  pintarAlertas("#cam-alertas", alertasFiltradas(c.alertas, false),
+    c.alertas.length ? "Ninguna alerta de la cámara cumple el filtro de gravedad." : "La cámara no tiene alertas.");
+  var g = v.dias.length ? mapaCamara(v) : null;
   $("#cam-eje").innerHTML = g ? g.eje : "";
-  $("#cam-mapa").innerHTML = g ? g.cuerpo : '<p class="vacio-msg">Sin fotos para mostrar.</p>';
-  $("#cam-leg").innerHTML = c.dias.length ? leyendaCamara(c) : "";
+  $("#cam-mapa").innerHTML = g ? g.cuerpo : c.dias.length ? sinDatosRango() : '<p class="vacio-msg">Sin fotos para mostrar.</p>';
+  $("#cam-leg").innerHTML = v.dias.length ? leyendaCamara(v) : "";
   $("#cam-tit").textContent = !c.hay_fotos ? "Todavía no llegó ninguna foto de esta cámara"
     : c.dias_sin_fotos > 2 ? "La cámara no envía fotos desde el " + fmtFecha(c.ultima_foto) + " (hace " + c.dias_sin_fotos + " días)"
     : c.cobertura_7d != null ? "Cobertura de los últimos 7 días: " + c.cobertura_7d + " % de las fotos esperadas"
@@ -1293,18 +1611,18 @@ function pintarCamara() {
     !c.hay_fotos || c.dias_sin_fotos > 2 || altasCam);
   $$("#cam-mapa [data-i]").forEach(function (r) { r.onclick = function () { verDiaCamara(+r.dataset.i) } });
   /* Arranca en el último día con fotos (o el que ya estaba elegido) y desplaza el gráfico hasta el final (lo reciente) */
-  var ult = -1; c.dias.forEach(function (d, i) { if (d.fotos) ult = i });
-  if (c.dias.length) {
-    var i0 = S.camDia != null && S.camDia < c.dias.length ? S.camDia : Math.max(ult, 0); verDiaCamara(i0);
+  var ult = -1; v.dias.forEach(function (d, i) { if (d.fotos) ult = i });
+  if (v.dias.length) {
+    var i0 = S.camDia != null && S.camDia < v.dias.length ? S.camDia : Math.max(ult, 0); verDiaCamara(i0);
     /* desplaza para que el día elegido quede a la vista; en celular, si no, solo se vería el tramo gris de una cámara
        caída (si la sección está cerrada, se vuelve a ubicar al abrirla: AL_ABRIR.camara) */
     AL_ABRIR.camara();
   }
   else $("#cam-dia").innerHTML = "";
-  $("#cam-huecos").innerHTML = c.huecos.length ? '<p class="mu" style="margin-top:0">' + c.dias_sin_fotos_total + " día(s) sin fotos en el período mostrado. Los más largos:</p>" +
-    '<div class="tabla"><table><thead><tr><th>Desde</th><th>Hasta</th><th class="num">Días</th></tr></thead><tbody>' + c.huecos.map(function (x) {
+  $("#cam-huecos").innerHTML = v.huecos.length ? '<p class="mu" style="margin-top:0">' + v.dias_sin_fotos_total + " día(s) sin fotos en el período mostrado. Los más largos:</p>" +
+    '<div class="tabla"><table><thead><tr><th>Desde</th><th>Hasta</th><th class="num">Días</th></tr></thead><tbody>' + v.huecos.map(function (x) {
       return "<tr><td>" + fmtFecha(x.desde) + "</td><td>" + fmtFecha(x.hasta) + '</td><td class="num">' + x.dias + "</td></tr>" }).join("") + "</tbody></table></div>"
-    : '<p class="vacio-msg">' + (c.hay_fotos ? "Ningún día sin fotos en el período." : "—") + "</p>";
+    : '<p class="vacio-msg">' + (c.hay_fotos ? "Ningún día sin fotos en el período" + (activoEn("fecha") ? " elegido." : ".") : "—") + "</p>";
   pintarEncuadre();
 }
 /* Gráfico en capas (VIS-03), SVG armado a mano como los demás. Mismo eje x (un día por columna) para las tres capas:
@@ -1360,16 +1678,16 @@ function mapaCamara(c) {
 function leyendaCamara(c) {
   var max = Math.max.apply(null, c.dias.map(function (d) { return Math.max.apply(null, d.horas) })) || 1;
   var escala = [0.18, 0.45, 0.72, 1].map(function (o) { return '<i style="opacity:' + o + '"></i>' }).join("");
-  return '<span><i style="background:var(--pr)"></i>Fotos del día</span>' +
-    (c.esperadas_dia ? '<span><i style="background:var(--wa)"></i>Por debajo de las ' + c.esperadas_dia + ' esperadas (línea negra)</span>' : '<span class="mu">Fotos esperadas: sin configurar</span>') +
+  return '<span><i style="background:var(--pr)"></i>Fotos del día' + (c.franja ? " (solo " + (c.franja === "jornada" ? "de jornada, 07:00 a 17:00" : "fuera de jornada") + ")" : "") + "</span>" +
+    (c.franja ? '<span class="mu">Fotos esperadas: no se comparan con el filtro de horario</span>' : c.esperadas_dia ? '<span><i style="background:var(--wa)"></i>Por debajo de las ' + c.esperadas_dia + ' esperadas (línea negra)</span>' : '<span class="mu">Fotos esperadas: sin configurar</span>') +
     '<span>Fotos por hora: 1 <span class="esc-calor">' + escala + "</span> " + max + "</span>" +
-    '<span><i style="background:var(--mu);opacity:.3"></i>Día sin fotos</span>' +
+    '<span><i style="background:var(--mu);opacity:.3"></i>' + (c.franja ? "Sin fotos en ese horario" : "Día sin fotos") + "</span>" +
     '<span><i style="background:var(--ok)"></i>Alguna foto apta</span><span><i class="tx-wa"></i>Ninguna apta</span>' +
     '<span><i style="background:var(--al)"></i>Cambio de encuadre</span>';
 }
 /* Detalle de un día de la cámara (clic o toque en el gráfico): cifras del día y una muestra de sus fotos */
 function verDiaCamara(i) {
-  var c = S.camara, d = c.dias[i]; if (!d) return;
+  var c = S.camVista || S.camara, d = c.dias[i]; if (!d) return;   /* i es la posición en la vista filtrada (la del gráfico) */
   S.camDia = i;
   var sel = $("#cam-sel"), hit = $('#cam-mapa [data-i="' + i + '"]');
   if (sel && hit) sel.setAttribute("x", hit.getAttribute("x"));
@@ -1386,6 +1704,7 @@ function verDiaCamara(i) {
   if (!d.fotos) return;
   api(A("/imagenes?n=80&fecha=" + d.fecha)).then(function (ims) {
     if (S.camDia !== i) return;   /* ya eligió otro día */
+    ims = ims.filter(function (im) { return horaOk(im.hora) });   /* filtro de horario */
     var k = Math.min(8, ims.length), muestra = [];
     for (var j = 0; j < k; j++) muestra.push(ims[Math.floor(j * ims.length / k)]);   /* repartidas en el día */
     S.camFotos = muestra;
@@ -1446,13 +1765,16 @@ function modoSinDatos(p) {
     '</h2><p class="mu" style="margin:0">Esta obra aún no tiene registro diario de avance. Puede revisar las imágenes que envíe su cámara, registrar observaciones y consultar el clima real.</p>' +
     '<p class="fila" style="margin:12px 0 0"><button id="nueva-obs2">Nueva observación</button><button id="ver-obs2">Observaciones</button></p></div>');
   $("#imagenes").insertBefore($("#bandeja"), $("#imagenes").children[1]); pintarBandeja();
+  FILTROS_APLICAN.imagenes.push("alertas");   /* la bandeja de alertas vive aquí: su filtro también */
+  restaurarFiltros();
   $("#nueva-obs2").onclick = function () { formObs({}) };
   $("#ver-obs2").onclick = function () { listaObs() };
   /* Sin registro diario, Imágenes pasa a ser la primera pestaña (con la tarjeta de arriba y la bandeja de alertas) */
   abrirPestana(location.hash.slice(1), true); $("#img-todas").open = true;
   sintesis("calendario", ""); sintesis("registros", "");
   return api(A("/imagenes?n=24")).then(function (l) {
-    S.imagenes = l; pintarImagenes();
+    S.imagenes = l; S.ultimaFoto = l[0]; pintarImagenes();
+    if (hayFiltros()) cargarImagenes();
     if (!l.length) $("#galeria").innerHTML = '<p class="vacio-msg">Todavía no se han recibido imágenes de la cámara.</p>';
     return Promise.all([cargarObs(), cargarClimaReal(), cargarEmpresa(), cargarContratacion(), cargarCamara(), cargarAntesDespues(7)]);
   });
@@ -1474,13 +1796,16 @@ api("/api/yo").then(function (yo) {
   document.title = "dIAra · " + p.nombre; medirCabecera();
   if (!p.datos) return modoSinDatos(p);
   return Promise.all([api(A("/resumen")), api(A("/imagenes?n=24")), api(A("/diario")), api(A("/imagenes?n=4&por_dia=1"))]).then(function (x) {
-    S.resumen = x[0]; S.imagenes = x[1]; S.diario = x[2]; S.porDia = x[3];
+    S.resumen = x[0]; S.imagenes = x[1]; S.diario = x[2]; S.porDia = x[3]; S.ultimaFoto = x[1][0];
+    S.regPorFecha = {}; S.diario.registros.forEach(function (r) { S.regPorFecha[r.fecha] = r });   /* para tipoOk() y el calendario */
+    restaurarFiltros();   /* filtros que la persona dejó en esta obra (antes de pintar: todo se pinta ya filtrado) */
     S.mes = mesInicial();
     pintarResumen(); pintarImagenes(); pintarClima(); pintarCalendario(); pintarRegistros();
     verDia(diaInicial(), false);  /* el detalle arranca con el último día con fotos del mes mostrado */
     /* Ya pintado el contenido: se ubican los gráficos de la pestaña abierta (la de la URL, p. ej. #camara).
        #observaciones (aviso "sin resolver" del Home) abre el calendario y, cuando llegan, la lista de las sin resolver. */
     var h = location.hash; abrirPestana(pestanaActual, true);
+    if (hayFiltros()) cargarImagenes();   /* las imágenes de arriba se pidieron sin filtros */
     return Promise.all([cargarObs().then(function () { if (h === "#observaciones") listaObs(null, "abiertas") }), cargarSuscripciones(), cargarClimaReal(), cargarEmpresa(), cargarContratacion(), cargarValidacion(), cargarAntesDespues(7),
       cargarCamara().then(function () { if (pestanaActual === "camara") AL_ABRIR.camara() })]);   /* llega tarde: se vuelve a ubicar */
   });

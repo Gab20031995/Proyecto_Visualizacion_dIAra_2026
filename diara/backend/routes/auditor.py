@@ -136,11 +136,16 @@ def resumen(p: dict = Depends(proyecto_permitido)):
                 actividad=metrics.actividad(r["d"]))
 
 @router.get("/imagenes")
-def imagenes(n: int = 12, fecha: str | None = None, por_dia: bool = False, p: dict = Depends(proyecto_permitido)):
+def imagenes(n: int = 12, fecha: str | None = None, por_dia: bool = False, desde: str | None = None, hasta: str | None = None,
+             franja: str = "todo", p: dict = Depends(proyecto_permitido)):
     """Últimas n imágenes (recibidas por API + sintéticas). n se limita a 1..200.
     Con ?fecha=AAAA-MM-DD devuelve las de ese día (detalle del calendario), en orden de hora.
-    Con ?por_dia=1, la última de cada uno de los últimos n días con fotos (resumen del panel)."""
-    return imgs.listar(p["id"], min(max(n, 1), 200), fecha, por_dia)
+    Con ?por_dia=1, la última de cada uno de los últimos n días con fotos (resumen del panel).
+    Filtros del panel: ?desde=&hasta= (AAAA-MM-DD) y ?franja=todo|jornada|fuera (ver imagenes.listar)."""
+    for f in (desde, hasta):
+        if f and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", f): raise HTTPException(400, "Fecha inválida: use AAAA-MM-DD")
+    if franja not in imgs.FRANJAS: raise HTTPException(400, "Franja inválida: todo, jornada o fuera")
+    return imgs.listar(p["id"], min(max(n, 1), 200), fecha, por_dia, desde, hasta, franja)
 
 @router.get("/diario")
 def diario(p: dict = Depends(proyecto_permitido)):

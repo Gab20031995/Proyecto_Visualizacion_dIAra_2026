@@ -14,11 +14,6 @@ body.landing{
 .landing h3{font-size:17px;line-height:1.3}
 .antetitulo{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--pr);font-weight:700;margin:0 0 10px}
 .antetitulo::before{content:"";display:block;width:56px;height:4px;border-radius:2px;margin-bottom:14px;background:linear-gradient(90deg,var(--prd),var(--ac))}
-/* ---------- Franja superior (accesos rápidos y aviso de prototipo), como la de la CGR ---------- */
-.franja-sup{display:flex;gap:28px;align-items:center;flex-wrap:wrap;background:var(--bg);border-bottom:1px solid var(--bd);padding:8px 20px;font-size:13px}
-.franja-sup p{margin:0;flex:1;color:var(--mu)}
-.franja-sup a{color:var(--pr);text-decoration:underline;text-underline-offset:3px}
-.franja-sup a b{color:var(--tx);font-weight:600}
 .entrada{font-size:clamp(17px,2vw,20px);line-height:1.55;max-width:62ch;margin:0}
 
 /* ---------- Encabezado: navegación de texto simple (sin "pastillas"), buscador y acceso discreto para la CGR ---------- */
@@ -142,7 +137,6 @@ body.landing{
 .pie-logo{font:700 26px/1 var(--fuente-tit);color:#fff;margin-bottom:10px!important}.pie-logo span{color:#9fd0ff}
 .pie-tit{font-weight:700;color:#fff;text-transform:uppercase;letter-spacing:.06em;font-size:12px}
 .pie-aviso{max-width:1080px;margin:32px auto 0!important;padding-top:18px;border-top:1px solid #ffffff33;font-size:12.5px;color:#c3cbea}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .landing footer.pie{background:#0b1022}}
 :root[data-theme="dark"] .landing footer.pie{background:#0b1022}
 
 /* ---------- Aparición suave de bloques (relato.js agrega "visto" al entrar en pantalla) ---------- */
@@ -169,7 +163,6 @@ body.landing{
   /* Encabezado de una sola fila (logo + buscador): el menú y el acceso para la CGR ocupaban dos filas más y tapaban
      la foto del relato. La página se recorre bajando; el acceso de la CGR está en el pie de página. */
   .landing nav,.acceso{display:none}
-  .franja-sup a{display:none}.franja-sup{padding:6px 16px;font-size:12px}
   .pie-cols{grid-template-columns:1fr;gap:16px}
   .landing header{flex-wrap:nowrap;gap:12px;padding:10px 16px}
   .search{max-width:none;margin-left:0;min-width:0}

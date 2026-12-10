@@ -15,15 +15,16 @@
    --bg fondo · --card tarjetas · --tx texto · --mu texto secundario · --bd bordes · --pr color principal
    --prt principal tenue · --ok verde · --al rojo (alerta) · --cl azul (lluvia) · --wa ámbar · --btx texto sobre --pr
    --ac acento decorativo (celeste CGR, nunca para texto) · --sombra sombra de las tarjetas
-   Modo oscuro: se aplica según la preferencia del sistema, salvo que la página fuerce data-theme="light" o "dark".
-   La CGR no tiene modo oscuro: se deriva del mismo azul, aclarado para que contraste sobre fondo oscuro. */
+   Tema: claro SIEMPRE por defecto (como el sitio de la CGR, que es blanco), sin importar la configuración del equipo.
+   El tema oscuro es opcional: lo elige la persona con el botón del encabezado de los paneles (panel.js: botonTema), que
+   pone data-theme="dark" en <html> y lo recuerda en este navegador (localStorage "diara.tema"). La portada pública
+   queda siempre clara. La CGR no tiene modo oscuro: se deriva del mismo azul, aclarado para que contraste. */
 :root{--fuente-tit:"Rubik","Inter Tight",system-ui,sans-serif;--radio:10px;--pildora:30px;--bg:#f5f7fa;--card:#fff;--tx:#24262b;--mu:#5c6370;--bd:#e1e3e6;--bdc:#c9ced6;--pr:#384a99;--prd:#13287d;--prt:#eaedf7;--ac:#3aa3ff;--ok:#279e64;--al:#d64545;--cl:#2f7fd1;--wa:#e0a100;--btx:#fff;
   --sombra:0 2px 12px rgba(19,40,125,.07);
   /* Texto en colores del semáforo (contraste WCAG >= 4,5, revisado con la fórmula de WhoCanUse): los rellenos usan
      --al/--wa/--ok/--cl; el texto chico, estos tonos más oscuros del mismo matiz */
   --al-t:#bc2929;--wa-t:#8a6300;--ok-t:#227543;--cl-t:#2566a9;
   box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a2a;--card:#1b2233;--tx:#e9ecf3;--mu:#a3acc0;--bd:#2c3550;--bdc:#3a4566;--pr:#9aa8e8;--prd:#c3ccf3;--prt:#252f4d;--btx:#0d1430;--sombra:0 2px 12px rgba(0,0,0,.25);--al-t:#e17777;--wa-t:#e0a100;--ok-t:#34b468;--cl-t:#64a0dd;}}
 :root[data-theme="dark"]{--bg:#141a2a;--card:#1b2233;--tx:#e9ecf3;--mu:#a3acc0;--bd:#2c3550;--bdc:#3a4566;--pr:#9aa8e8;--prd:#c3ccf3;--prt:#252f4d;--btx:#0d1430;--sombra:0 2px 12px rgba(0,0,0,.25);--al-t:#e17777;--wa-t:#e0a100;--ok-t:#34b468;--cl-t:#64a0dd;}
 
 /* ---------- Base ---------- */

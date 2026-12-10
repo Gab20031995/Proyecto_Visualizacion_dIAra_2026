@@ -6,6 +6,8 @@
 body{--cab:57px} /* alto del encabezado; panel.js lo recalcula (en móvil puede ocupar dos líneas) */
 header .usuario{font-size:13px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
 header select{width:auto;max-width:280px;padding:6px 10px;font-weight:600}
+/* Botón de tema claro/oscuro (panel.js: botonTema): redondo, solo ícono; el nombre va en aria-label */
+header .tema{padding:0;width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none}
 @media(max-width:560px){header .usuario{display:none}header select{max-width:190px}header{gap:8px;flex-wrap:nowrap;padding:10px 14px}
   /* En celular el botón de volver muestra solo la flecha (el texto sigue ahí para lectores de pantalla) y el nombre de
      la obra se recorta: así el encabezado entra en una sola fila */

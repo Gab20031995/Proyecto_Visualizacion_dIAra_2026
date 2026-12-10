@@ -4,7 +4,7 @@
        personas con YOLO11-s (COCO), puntaje >= config.IA["confianza"];
        maquinaria y vehículos con YOLO-World, que los busca por nombre (config.IA["maquinaria"]: excavadora,
        manipuladora telescópica, grúa, retroexcavadora, mezcladora, volqueta, camión, auto...), puntaje >=
-       config.IA["confianza_maquinaria"]. Cada caja de vehículo guarda su tipo ("tipo"), pero el tipo es orientativo.
+       config.IA["confianza_maquinaria"]. Los dos modelos reciben la foto con el contraste realzado. Cada caja de vehículo guarda su tipo ("tipo"), pero el tipo es orientativo.
        Antes de detectar se realza el contraste (autocontraste 1 %): mejora las fotos opacas de esta cámara.
    Límite conocido (probado en Limoncito): funciona con el patio abierto (feb.-abr. 2026); desde abril el área está
    techada, oscura y medio tapada por un muro y un andamio, y el modelo NO ve a los obreros (ni con puntaje 0.08).
@@ -29,7 +29,9 @@ from config import IA, ETL, DATA_DIR
 from src import store, etl
 
 # Se guarda en cada fila: si cambia algún modelo, se reprocesa
-NOMBRE_MODELO = IA["modelo"].stem + "+" + IA["modelo_maquinaria"].stem
+# "+realce" (dic. 2026): YOLO-World también recibe la foto con contraste realzado. Validado a ojo en 57 fotos de
+# Limoncito: con el realce las falsas alarmas bajan de 4 a 1 de 16 fotos sin máquina y no se pierden detecciones.
+NOMBRE_MODELO = IA["modelo"].stem + "+" + IA["modelo_maquinaria"].stem + "+realce"
 
 _ESQUEMA = """
 CREATE TABLE IF NOT EXISTS ia_actividad(drive_id TEXT PRIMARY KEY, project_id TEXT, fecha TEXT, hora TEXT, modelo TEXT,
@@ -60,10 +62,11 @@ def detectar_personas(modelo, imagen):
     return [dict(clase=IA["clases"][int(k)], conf=round(s, 3), caja=[round(v) for v in b])
             for b, s, k in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist(), r.boxes.cls.tolist())]
 
-def detectar_maquinaria(mundo, ruta):
-    """Maquinaria y vehículos con YOLO-World sobre la foto curada tal cual (así se probó):
-    [{clase: "vehiculo", tipo, conf, caja}]."""
-    r = mundo.predict(str(DATA_DIR / ruta), imgsz=IA["imgsz"], conf=IA["confianza_maquinaria"], iou=IA["iou"], verbose=False)[0]
+def detectar_maquinaria(mundo, imagen):
+    """Maquinaria y vehículos con YOLO-World sobre la foto con contraste realzado (la misma que recibe YOLO11):
+    [{clase: "vehiculo", tipo, conf, caja}]. Hasta dic. 2026 recibía la foto tal cual; con el realce confunde menos
+    escombros, andamios o un baño portátil con vehículos (ver NOMBRE_MODELO)."""
+    r = mundo.predict(imagen, imgsz=IA["imgsz"], conf=IA["confianza_maquinaria"], iou=IA["iou"], verbose=False)[0]
     return [dict(clase="vehiculo", tipo=IA["maquinaria"][int(k)], conf=round(s, 3), caja=[round(v) for v in b])
             for b, s, k in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist(), r.boxes.cls.tolist())]
 
@@ -71,7 +74,8 @@ def detectar(modelos, ruta):
     """Personas + maquinaria y vehículos de una foto curada (ruta relativa a data/): UNIÓN de los dos modelos.
     Si YOLO11 y YOLO-World marcan la misma máquina (cajas superpuestas, ver zona.sin_duplicados), queda una sola."""
     from src.ia import zona
-    return zona.sin_duplicados(detectar_personas(modelos[0], _preparada(ruta)) + detectar_maquinaria(modelos[1], ruta))
+    im = _preparada(ruta)
+    return zona.sin_duplicados(detectar_personas(modelos[0], im) + detectar_maquinaria(modelos[1], im))
 
 def _firma(ruta):
     """Versión reducida y normalizada de la foto para comparar con la siguiente (ver índice de cambio)."""

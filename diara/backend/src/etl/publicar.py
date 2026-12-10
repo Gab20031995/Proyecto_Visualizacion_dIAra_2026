@@ -14,8 +14,14 @@ Qué hace (python backend/etl_imagenes.py publicar; se puede repetir, deja siemp
        horas_sitio        horas entre la primera y la última foto de la jornada con personas (+ un intervalo de cámara)
        horas_efectivas    horas de reloj distintas con personas detectadas (como máximo, horas_sitio)
        lluvia_mm, apto_trabajo, temp_max, temp_min, humedad   clima real del día (Open-Meteo histórico)
-     Columnas que la IA actual NO mide y quedan VACÍAS (nunca se inventan): maquinaria_operando y tiempo_muerto_h
-     (COCO no reconoce maquinaria de obra), confianza_min, avance_previsto y avance_observado. Con eso:
+       maquinaria         (dic. 2026) "Vista en N de M fotos" si la IA vio maquinaria o vehículos en al menos
+                          IA["maquinaria_min_fotos_dia"] fotos de la jornada; entonces maquinaria_operando = 1.
+                          Con una sola foto: "Vista en 1 foto (sin confirmar)"; sin ninguna: "No detectada". En esos
+                          dos casos maquinaria_operando queda VACÍO (no 0): el detector pierde máquinas, no verla no
+                          prueba que no estuviera. En obras de IA["maquinaria_requiere_zona"] (la cámara ve una vía
+                          pública) no se publica hasta que el administrador dibuje la zona de la obra.
+     Columnas que la IA actual NO mide y quedan VACÍAS (nunca se inventan): tiempo_muerto_h, confianza_min,
+     avance_previsto y avance_observado; maquinaria_operando nunca vale 0 (ver arriba). Con eso:
        - metrics.kpis devuelve el avance en None ("Avance sin medición") y no hay alerta de brecha (A-03)
        - no se disparan A-01 (sin maquinaria), A-02 (confianza) ni A-04 (tiempo muerto) por falta de medición
   4. Escribe data/obras/<id>/origen.json: marca la obra como real (make_data.py ya no la sobrescribe).
@@ -76,7 +82,7 @@ def _fotos(pid):
 def _diario(pid):
     """Paso 3: una fila por día, del primer al último día con fotos DESCARGADAS (incluye días sin fotos: hay_registro 0)."""
     j0, j1 = IA["jornada"]
-    fotos = store._df("""SELECT e.fecha, e.hora, a.personas, a.cambio_pct FROM etl_imagenes e LEFT JOIN ia_actividad a ON a.drive_id=e.drive_id
+    fotos = store._df("""SELECT e.fecha, e.hora, a.personas, a.vehiculos, a.cambio_pct FROM etl_imagenes e LEFT JOIN ia_actividad a ON a.drive_id=e.drive_id
         WHERE e.project_id=? AND e.apta_ia=1""", (pid,))
     # Todas las fotos descargadas (aptas o no): un día con fotos pero ninguna apta NO es "sin cámara", es "fotos no aptas"
     todas = store._df("""SELECT fecha, apta_ia, motivo_ia FROM etl_imagenes WHERE project_id=? AND ruta_local IS NOT NULL
@@ -87,6 +93,9 @@ def _diario(pid):
     # Período DESCARGADO (no todo el catálogo): en obras con ventana ("Ventana de días" del proyecto) solo el último mes
     rango = store._filas("""SELECT min(fecha) a, max(fecha) b FROM etl_imagenes WHERE project_id=? AND origen<>'otros'
                             AND ruta_local IS NOT NULL""", (pid,))[0]
+    # Maquinaria: se mide salvo en obras cuya cámara ve una vía pública y que aún no tienen la zona dibujada
+    from src.ia import zona
+    mide_maq = pid not in IA["maquinaria_requiere_zona"] or bool(zona.leer(pid))
     filas = []
     for f in pd.date_range(rango["a"], rango["b"]).strftime("%Y-%m-%d"):
         dia = fotos[fotos.fecha == f]; jor = dia[(dia.hora >= j0) & (dia.hora <= j1) & dia.personas.notna()]
@@ -104,11 +113,16 @@ def _diario(pid):
         calidad = None
         if len(t_dia) and not len(dia):  # hubo fotos, ninguna apta: el motivo más frecuente (lente empañado, sobreexpuesta...)
             calidad = t_dia.bloqueo.dropna().mode().iat[0] if t_dia.bloqueo.notna().any() else "no aptas"
+        maq, operando = "", None
+        if mide_maq and len(jor):
+            n = int((jor.vehiculos.fillna(0) > 0).sum())
+            if n >= IA["maquinaria_min_fotos_dia"]: maq, operando = f"Vista en {n} de {len(jor)} fotos", 1
+            else: maq = "Vista en 1 foto (sin confirmar)" if n == 1 else "No detectada"
         cambio = jor.cambio_pct.dropna()   # misma medida que cambio_mediana de actividad_diaria.csv (fotos aptas en jornada)
         filas.append(dict(fecha=f, hay_registro=int(len(dia) > 0), fotos=len(dia), fotos_total=len(t_dia), calidad=calidad,
                           cambio_mediana=round(float(cambio.median()), 2) if len(cambio) else None,
                           personas_prom=round(jor.personas.mean(), 1) if len(jor) else 0.0, personas_max=int(jor.personas.max()) if len(jor) else 0,
-                          maquinaria="", maquinaria_operando=None, horas_sitio=sitio, horas_efectivas=efectivas,
+                          maquinaria=maq, maquinaria_operando=operando, horas_sitio=sitio, horas_efectivas=efectivas,
                           tiempo_muerto_h=None, lluvia_mm=lluvia if lluvia is not None else 0.0,
                           apto_trabajo=int(lluvia is None or lluvia < CLIMA["lluvia_no_apto_mm"]),
                           temp_max=None if c is None else c.temp_max, temp_min=None if c is None else c.temp_min,

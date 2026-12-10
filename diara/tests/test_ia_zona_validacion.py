@@ -112,7 +112,40 @@ def test_detector_combina_los_dos_modelos(monkeypatch):
              dict(clase="vehiculo", tipo="telehandler", conf=0.21, caja=[300, 300, 420, 380])]  # solo YOLO-World
     monkeypatch.setattr(actividad, "_preparada", lambda ruta: None)
     monkeypatch.setattr(actividad, "detectar_personas", lambda m, im: coco)
-    monkeypatch.setattr(actividad, "detectar_maquinaria", lambda m, ruta: mundo)
+    monkeypatch.setattr(actividad, "detectar_maquinaria", lambda m, im: mundo)
     dets = actividad.detectar((None, None), "foto.jpg")
     assert zona.contar(dets, 1000, 1000, None) == (1, 3)
     assert {d.get("tipo") for d in dets if d["clase"] == "vehiculo"} == {"truck", "telehandler", None}
+
+
+# ---------- maquinaria en el registro diario (src/etl/publicar.py) ----------
+def _dia_con_vehiculos(pid, fecha, vehiculos):
+    """Fotos aptas de un día en la jornada, una por valor de `vehiculos` (cuántos vio la IA en esa foto)."""
+    with closing(store._c()) as c, c:
+        for i, v in enumerate(vehiculos):
+            did = f"m-{pid}-{fecha}-{i}"; hora = f"{9 + i:02d}:00"
+            c.execute("""INSERT INTO etl_imagenes(drive_id, project_id, origen, fecha, hora, archivo, ruta_local, curada, apta_ia)
+                         VALUES(?,?,?,?,?,?,?,?,1)""", (did, pid, "camara", fecha, hora, f"{did}.jpg", "x", "x"))
+            c.execute("INSERT INTO ia_actividad(drive_id, project_id, fecha, hora, modelo, personas, vehiculos, cajas) VALUES(?,?,?,?,?,?,?,?)",
+                      (did, pid, fecha, hora, "prueba", 0, v, "[]"))
+
+
+def test_maquinaria_del_dia_nunca_es_no(monkeypatch):
+    """2+ fotos con maquinaria: vista y operando = 1. Una sola: sin confirmar. Ninguna: «No detectada». En los dos
+    últimos casos operando queda vacío (nunca 0), así no se disparan A-01 ni contradicciones con la bitácora."""
+    from config import IA
+    from src.etl import publicar
+    pid = obra(); etl.preparar(); actividad.preparar()
+    _dia_con_vehiculos(pid, "2026-03-10", [1, 2, 0]); _dia_con_vehiculos(pid, "2026-03-11", [0, 1]); _dia_con_vehiculos(pid, "2026-03-12", [0, 0])
+    publicar._diario(pid)
+    import pandas as pd
+    from config import OBRAS_DIR
+    d = pd.read_csv(OBRAS_DIR / pid / "diario.csv").set_index("fecha")
+    assert d.loc["2026-03-10", "maquinaria"] == "Vista en 2 de 3 fotos" and d.loc["2026-03-10", "maquinaria_operando"] == 1
+    assert d.loc["2026-03-11", "maquinaria"] == "Vista en 1 foto (sin confirmar)" and pd.isna(d.loc["2026-03-11", "maquinaria_operando"])
+    assert d.loc["2026-03-12", "maquinaria"] == "No detectada" and pd.isna(d.loc["2026-03-12", "maquinaria_operando"])
+    # Cámara que ve una vía pública y sin zona dibujada: no se publica maquinaria (serían autos del tránsito)
+    monkeypatch.setitem(IA, "maquinaria_requiere_zona", [pid])
+    publicar._diario(pid)
+    d = pd.read_csv(OBRAS_DIR / pid / "diario.csv")
+    assert d.maquinaria.isna().all() and d.maquinaria_operando.isna().all()
