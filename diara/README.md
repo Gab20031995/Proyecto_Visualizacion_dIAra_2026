@@ -358,7 +358,8 @@ Salida en `data/tareas.log`. En el Programador de tareas: Crear tarea básica �
   sistema. Para desarrollo: `$env:DIARA_DOCS="1"` antes de iniciar uvicorn.
 
 ## Despliegue web
-- Docker / Cloud Run: `gcloud run deploy diara --source . --set-env-vars ADMIN_PASS=...,SECRET_KEY=...`
+- Docker / Cloud Run: `gcloud run deploy diara --source . --min-instances 1 --max-instances 1 --set-env-vars ADMIN_PASS=...,AUDITOR_PASS=...,SECRET_KEY=...` (pasos completos y opción con túnel gratis en `../docs/despliegue_pruebas_usuario.md`).
+- El contenedor arranca con `arranque.sh`: crea los datos de ejemplo y los usuarios **al iniciar**, con las claves del despliegue, y **no arranca** si faltan `ADMIN_PASS`, `AUDITOR_PASS` o `SECRET_KEY` o si son las de fábrica. `DEMO_CONTRATISTA=1` + `CONTRATISTA_PASS` agrega la empresa de ejemplo.
 - Correo: variables SMTP_* (ver «Reportes automáticos por correo»).
 
 ## Pendientes conocidos
