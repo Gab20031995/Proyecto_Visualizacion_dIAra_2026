@@ -37,6 +37,9 @@
    en el mismo orden que ESTADOS en el script. */
 .estado-obra{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .estado-obra .frase{font-size:17px;margin:6px 0 0;max-width:720px}
+/* gráfico principal 2/3 + resumen 1/3; en pantallas angostas, uno debajo del otro */
+.g-graf{grid-template-columns:2fr 1fr}@media(max-width:900px){.g-graf{grid-template-columns:1fr}}
+#kpis:empty{display:none}
 .ia{margin:0;padding-left:18px}.ia li{margin-bottom:6px}
 .alerta{border-left:4px solid var(--wa);padding:8px 12px;border-radius:var(--radio);background:var(--bg);margin-top:8px;font-size:14px}
 .alerta.ALTA{border-color:var(--al)}
@@ -239,17 +242,16 @@ tr.contradice td{background:#d645450f}
       <div class="fila"><button id="nueva-obs">Nueva observación</button><a class="btn pri" id="dl-pdf">Reporte PDF</a></div>
     </div>
     <div class="kpis sec" id="kpis"></div>
+    <!-- gráfico principal (2/3) y resumen corto (1/3): es lo primero que se ve después del estado de la obra -->
+    <div class="grid sec g-graf">
+      <div class="card"><h3 id="graf-tit">Avance previsto vs. observado</h3><p class="que-graf" id="graf-que"></p><div id="graf"></div></div>
+      <div class="card"><h3>Lo que vio la cámara</h3><ul class="ia" id="ia"></ul>
+        <p style="margin:8px 0 0;font-size:13.5px" id="ia-precision"></p></div>
+    </div>
     <!-- BANDEJA DE ALERTAS: todas las de la obra en un solo lugar (obra, empresa, contratación y cámara), de más a
          menos grave. Muestra las 3 más graves; el botón despliega el resto (pintarBandeja). -->
     <div class="card sec" id="bandeja"><div class="tit" style="margin-bottom:6px"><div><h3 style="margin:0">Alertas</h3><p class="mu" id="bandeja-sub" style="margin:2px 0 0"></p></div>
-      <button class="sm" data-historial-alertas>Historial de alertas</button></div><div id="alertas"></div>
-      <p class="mu" style="margin:8px 0 0">Una alerta indica necesidad de revisión, no prueba automática de incumplimiento.</p></div>
-    <div class="grid g2 sec">
-      <div class="card"><h3 id="graf-tit">Avance previsto vs. observado</h3><p class="que-graf" id="graf-que"></p><div id="graf"></div></div>
-      <div class="card"><h3>Resumen de la IA</h3><ul class="ia" id="ia"></ul>
-        <p class="mu" style="margin:10px 0 0">Generado a partir de las detecciones, el cronograma y el clima. Es un apoyo: valide con las imágenes.</p>
-        <p style="margin:8px 0 0;font-size:13.5px" id="ia-precision"></p></div>
-    </div>
+      <button class="sm" data-historial-alertas>Historial de alertas</button></div><div id="alertas"></div></div>
   </section>
 
   <!-- IMÁGENES: última foto de cada día, antes y después (sin IA) y las últimas capturas con las detecciones -->
@@ -735,18 +737,15 @@ function pintarResumen() {
   $("#frase").textContent = r.texto;
   $("#obra-meta").textContent = r.obra.ubicacion + " · " + r.obra.institucion + " · Cámara " + r.obra.camara + " · Actualizado " + fmtFecha(k.ultima_actualizacion) +
     (S.suscritos ? " · " + S.suscritos + (S.suscritos === 1 ? " persona suscrita" : " personas suscritas") + " a avisos" : "");
-  $("#ia").innerHTML = r.resumen_ia.map(function (t) { return "<li>" + esc(t) + "</li>" }).join("");
+  $("#ia").innerHTML = r.resumen_ia.filter(function (t) { return !/^Avance observado|alerta\(s\) activa/.test(t) }).map(function (t) { return "<li>" + esc(t) + "</li>" }).join("");
   if (k.avance_medido) {
-    $("#kpis").innerHTML = kpi("Avance previsto", k.previsto + "%") + kpi("Avance observado (IA)", k.observado + "%") +
-      kpi("Brecha", k.brecha + " pts", k.brecha <= -10 ? "mal" : k.brecha > -3 ? "bien" : "") +
-      kpi("Productividad semanal", k.productividad + "%", k.productividad < 50 ? "mal" : "", k.horas_efectivas + " h efectivas de " + k.horas_sitio + " h en sitio") +
-      kAlertas;
-    if (viejo) $("#kpis").innerHTML = kpi("Datos al", fmtFecha(k.ultima_actualizacion), "mal", "Hace " + dias + " días") + $("#kpis").innerHTML;
+    $("#kpis").innerHTML = "";   /* previsto, observado y brecha ya están en la frase y en el gráfico */
     /* brecha al último registro y cómo cambió frente a 7 registros atrás */
     var Sm = r.serie.filter(function (x) { return x.prev != null && x.obs != null }), bU = Sm.length ? Sm[Sm.length - 1] : null, b7 = Sm.length > 7 ? Sm[Sm.length - 8] : null;
     var dB = bU && b7 ? Math.round(((bU.obs - bU.prev) - (b7.obs - b7.prev)) * 10) / 10 : null;
-    $("#graf-tit").textContent = "Brecha de " + k.brecha + " pts al " + fmtFecha(k.ultima_actualizacion) +
-      (dB == null ? "" : dB > 0.5 ? ": se recupera " + dB + " pts en 7 registros" : dB < -0.5 ? ": el atraso crece " + (-dB) + " pts en 7 registros" : ": estable en 7 registros");
+    $("#graf-tit").textContent = dB == null ? "Avance previsto vs. observado"
+      : dB > 0.5 ? "La obra recupera " + dB + " pts en los últimos 7 registros"
+      : dB < -0.5 ? "El atraso crece " + (-dB) + " pts en los últimos 7 registros" : "La brecha se mantiene estable en los últimos 7 registros";
     $("#graf-que").textContent = "Avance previsto (cronograma) frente al observado por la IA" + rangoTxt();
     var serieF = r.serie.filter(function (x) { return enRango(x.f) });   /* filtro de período */
     $("#graf").innerHTML = serieF.length > 1 ? graficoAvance(serieF) : sinDatosRango(serieF.length ? " Con un solo día no se puede dibujar la curva." : "");
