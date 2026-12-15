@@ -22,8 +22,7 @@ Es un proyecto académico del curso de Visualización de Datos (ULEAD). Tres obr
 5. [Tecnologías](#tecnologías)
 6. [Alertas](#alertas)
 7. [Pruebas](#pruebas)
-8. [Documentación](#documentación)
-9. [Límites y pendientes](#límites-y-pendientes)
+8. [Límites y pendientes](#límites-y-pendientes)
 
 ---
 
@@ -168,16 +167,6 @@ python -m pytest
 Hay más de 200 pruebas, que usan una base temporal y nunca tocan los datos reales. GitHub las corre en cada push
 (pestaña *Actions*).
 
-## Documentación
-
-| Documento | Para qué sirve |
-|---|---|
-| [diara/README.md](diara/README.md) | Manual técnico: cada módulo, regla, tabla y variable de configuración |
-| [docs/propuesta_mejoras_cgr.md](docs/propuesta_mejoras_cgr.md) | Diagnóstico y propuesta a partir de las preguntas de la CGR |
-| [docs/backlog_mejoras.md](docs/backlog_mejoras.md) | Lista de mejoras con prioridad y tamaño |
-| [docs/cairo_aplicado_a_diara.md](docs/cairo_aplicado_a_diara.md) | Criterios de visualización aplicados (Alberto Cairo, *The Functional Art*) |
-| [docs/referencia_monitora.md](docs/referencia_monitora.md) | Comparación con una solución comercial similar |
-| [diara/docs/fuentes_datos_gobierno.md](diara/docs/fuentes_datos_gobierno.md) | De dónde sale cada dato oficial de contratación |
 
 ## Límites y pendientes
 
