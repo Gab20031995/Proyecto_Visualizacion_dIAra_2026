@@ -35,5 +35,5 @@ En la segunda prueba, las tareas se hicieron un 58,5 % más rápido, todas sin a
 
 - Ensayen con cronómetro: cada expositor tiene 60 segundos; si alguien se pasa, recorta su ejemplo, no el cierre.
 - No lean la diapositiva: el guion dice algo distinto de lo que está escrito en pantalla.
-- Antes de presentar, reemplacen los 4 marcos de la diapositiva 4 por capturas reales del MVP.
+- La diapositiva 4 ya tiene capturas del MVP (obra de ejemplo P-001); si consiguen capturas con datos reales, pueden cambiarlas.
 - Las transiciones ("Paso a…") ahorran tiempo: el siguiente expositor empieza sin presentarse de nuevo.
