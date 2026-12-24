@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<!--
+  Sitio público de dIAra (ruta /). Para la CIUDADANÍA: no requiere sesión. La CGR usa el sistema por /login.
+  Diseño (nov. 2026): editorial e institucional, con principios de Alberto Cairo, "The Functional Art" (resumen en
+  docs/cairo_aplicado_a_diara.md):
+    - capas: primero lo esencial (la pregunta y "Buscar mi obra"), después el relato, cómo funciona y los límites,
+      y al final las obras y la participación
+    - relato lineal "foto a foto" con texto e imagen que se refuerzan (redundancia útil), fechas sobre una escala común
+    - sin adornos que no informen: sin íconos decorativos, espacio en blanco en lugar de cajas para separar
+    - no simplificar de más: se explica lo que la IA NO puede hacer
+  Secciones: #inicio · #relato · #como-funciona · #por-que · #proyectos · #participar
+  Lógica: assets/js/landing.js (obras, buscador, time-lapse, formularios), assets/js/relato.js (relato al bajar y
+  aparición de bloques), assets/js/evolucion.js (fotos y textos del relato, elegidos a mano).
+  Estilos: assets/css/base.css + landing.css. API: backend/routes/publico.py.
+  Los elementos con id vacíos (#projs, #nal, .obras, #dd, #tira...) los llenan los scripts.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>dIAra · ¿Va la obra como se planificó?</title>
+<meta name="description" content="Cámaras solares e inteligencia artificial para seguir, día a día, las obras públicas de Costa Rica.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230b5cab%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-size=%2215%22 font-family=%22sans-serif%22 font-weight=%22700%22 fill=%22white%22 text-anchor=%22middle%22%3EIA%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/landing.css">
+<style>.muestra{margin:0;padding:8px 16px;background:#13287d;color:#fff;font-size:14px;text-align:center}</style>
+</head>
+<body class="landing">
+<!-- MUESTRA ESTÁTICA (GitHub Pages): generada con exportar_muestra.py; los datos no se actualizan -->
+<p class="muestra">Muestra estática del prototipo dIAra · Visualización de Datos, ULEAD, 2026-III · Fotos y datos al 02/07/2026, sin actualizar</p>
+<header>
+  <a class="logo" href="#inicio">d<span>IA</span>ra</a>
+  <nav aria-label="Secciones">
+    <a href="#relato">Una obra, foto a foto</a><a href="#como-funciona">Cómo funciona</a>
+    <a href="#proyectos">Obras</a><a href="#participar">Suscribirse</a>
+  </nav>
+  <div class="search">
+    <input id="q" placeholder="Buscar obra, cantón o provincia" autocomplete="off" aria-label="Buscar obras">
+    <div class="dd" id="dd"></div>
+  </div>
+  <a class="acceso btn pri" href="https://github.com/Gab20031995/Proyecto_Visualizacion_dIAra_2026">Ver el código</a>
+</header>
+
+<main>
+  <!-- PORTADA: la pregunta, qué es dIAra en dos frases y las cifras que sostienen la promesa -->
+  <section class="portada" id="inicio">
+    <div class="portada-texto">
+      <p class="antetitulo">Fiscalización de obra pública · Costa Rica</p>
+      <h1>¿Va la obra como se planificó?</h1>
+      <p class="entrada">dIAra instala una cámara solar en obras públicas y usa inteligencia artificial para registrar, día a día, lo que pasa en el sitio. Esa información está abierta: cualquier persona puede seguir la obra de su comunidad y contar lo que ve.</p>
+      <p class="acciones"><a class="btn pri" href="#proyectos">Buscar mi obra</a> <a class="btn" href="#relato">Ver cómo se ve una obra</a></p>
+    </div>
+    <!-- Carrusel de fotos reales de las cámaras de dIAra, en orden al azar (assets/js/galeria.js + el script del final).
+         La foto de abajo es la que se ve sin JavaScript o mientras cargan las demás. -->
+    <figure class="portada-foto carrusel" id="carrusel" aria-roledescription="carrusel" aria-label="Fotos de las obras">
+      <div class="car-pista" id="car-pista" tabindex="0">
+        <div class="car-foto"><img src="assets/img/evolucion/limoncito/2026-04-10.jpg" alt="Patio de la Escuela Limoncito en construcción, con tres niveles de pasillos y el techo terminado"></div>
+      </div>
+      <button type="button" class="car-flecha ant" id="car-ant" aria-label="Foto anterior" hidden>‹</button>
+      <button type="button" class="car-flecha sig" id="car-sig" aria-label="Foto siguiente" hidden>›</button>
+      <figcaption><span id="car-pie">Escuela Limoncito, 10 de abril de 2026. Foto de la cámara de dIAra en la obra.</span><span class="car-puntos" id="car-puntos"></span></figcaption>
+    </figure>
+    <!-- #nal: obras con cámara y datos (landing.js lo toma de /api/resumen). Las alertas NO se publican: ver routes/publico.py -->
+    <dl class="cifras">
+      <div><dt>Obras con cámara</dt><dd id="nal">–</dd></div>
+      <div><dt>Costo de un kit de cámara</dt><dd>menos de US$400</dd></div>
+      <div><dt>Entre una foto y la siguiente</dt><dd>5 a 20 min</dd></div>
+    </dl>
+    <!-- Tira de miniaturas del relato (relato.js): adelanto de la evolución; clic lleva al cuadro -->
+    <div class="tira" id="tira" aria-label="Adelanto: la Escuela Limoncito de noviembre de 2025 a julio de 2026"></div>
+  </section>
+
+  <!-- RELATO: la foto queda fija y cambia al bajar; cada paso explica lo que se ve (relato.js + evolucion.js) -->
+  <section class="relato" id="relato">
+    <div class="relato-cab aparece">
+      <p class="antetitulo">Un caso real</p>
+      <h2>Escuela Limoncito, foto a foto</h2>
+      <p class="entrada">Así vio la cámara de dIAra la construcción de una escuela en Cieneguita, Limón, entre noviembre de 2025 y julio de 2026. Siga bajando para recorrer ocho momentos, con lo bueno y lo que todavía falla.</p>
+    </div>
+    <div class="relato-cuerpo">
+      <figure class="relato-foto">
+        <div class="marco"></div>
+        <div class="eje" aria-label="Línea de tiempo de las fotos"></div>
+        <figcaption>Fotos de la cámara de la obra, reducidas y elegidas por el equipo de dIAra. Los puntos de la línea muestran la fecha de cada una.</figcaption>
+      </figure>
+      <ol class="relato-pasos"></ol>
+    </div>
+  </section>
+
+  <!-- CÓMO FUNCIONA: proceso en cuatro pasos y, aparte, lo que la IA no puede hacer -->
+  <section class="bloque alt" id="como-funciona">
+    <div class="bloque-cab aparece">
+      <p class="antetitulo">El sistema</p>
+      <h2>Cómo funciona</h2>
+    </div>
+    <ol class="proceso aparece">
+      <li><h3>Una cámara solar en la obra</h3><p>Un kit de bajo costo, con panel solar, se instala en un punto alto con vista a la construcción.</p></li>
+      <li><h3>Las fotos viajan a la nube</h3><p>La cámara toma una foto cada pocos minutos durante la jornada y la envía por la red celular.</p></li>
+      <li><h3>La inteligencia artificial cuenta</h3><p>En cada foto, un modelo detecta personas, maquinaria y vehículos y mide cuánto cambió la escena respecto de la foto anterior.</p></li>
+      <li><h3>Una persona revisa</h3><p>Un equipo de la Contraloría cruza esas señales con el cronograma, la bitácora de la obra y el clima, y decide qué hay que verificar.</p></li>
+    </ol>
+    <aside class="limites aparece">
+      <h3>Lo que la inteligencia artificial no puede hacer</h3>
+      <ul>
+        <li><b>No mide el avance físico.</b> Ver actividad no es lo mismo que avanzar: eso lo determina un ingeniero.</li>
+        <li><b>No ve lo que no está a la vista.</b> Bajo techo, de noche o con el lente empañado, puede no detectar a nadie aunque haya gente trabajando.</li>
+        <li><b>No acusa a nadie.</b> Una alerta es una señal para revisar, nunca una prueba de incumplimiento.</li>
+      </ul>
+    </aside>
+  </section>
+
+  <!-- POR QUÉ: origen (gobierno abierto) y para qué sirve, en texto corrido -->
+  <section class="bloque dos-col" id="por-que">
+    <div class="aparece">
+      <p class="antetitulo">El origen</p>
+      <h2>Por qué existe dIAra</h2>
+      <p>Visitar cada obra pública es caro y lento: muchas veces un atraso se descubre cuando ya es difícil de corregir. dIAra nació como un compromiso de la Contraloría ante la Alianza para el Gobierno Abierto (OGP): observar las obras de forma continua, con tecnología de bajo costo y código abierto, y compartir esa información con la ciudadanía.</p>
+      <p class="mu">El nombre resume la idea: <b>d</b>ispositivo de <b>IA</b> para <b>r</b>econocimientos y <b>a</b>lertas.</p>
+    </div>
+    <dl class="razones aparece">
+      <div><dt>Para la Contraloría</dt><dd>Saber dónde mirar primero y gastar menos en visitas que no hacían falta.</dd></div>
+      <div><dt>Para la comunidad</dt><dd>Seguir la obra de su barrio sin intermediarios y avisar si algo no cuadra.</dd></div>
+      <div><dt>Para todos</dt><dd>Fondos públicos más visibles, desde el lugar y el momento en que se invierten.</dd></div>
+    </dl>
+  </section>
+
+  <!-- OBRAS: tarjetas con la última foto pública y el time-lapse del último día (landing.js) -->
+  <section class="bloque alt" id="proyectos">
+    <div class="bloque-cab aparece">
+      <p class="antetitulo">Obras monitoreadas</p>
+      <h2>Las obras</h2>
+      <p class="mu">Cada obra muestra su última foto y la fecha del último dato. Las conclusiones de la auditoría se publican cuando termina su revisión. Sobre cada foto se reproduce, como un video corto, el último día con imágenes.</p>
+    </div>
+    <div class="projs" id="projs"></div>
+  </section>
+
+  <!-- PARTICIPAR: suscripción a avisos. Los aportes ciudadanos (comentario o foto) se quitaron en dic. 2026: el
+       cliente no quiere auditoría ciudadana en esta etapa. -->
+  <section class="bloque dos-col" id="participar">
+    <div class="aparece">
+      <p class="antetitulo">Espacio ciudadano</p>
+      <h2>Siga las obras de su comunidad</h2>
+      <p>No necesita crear una cuenta.</p>
+      <ol class="pasos">
+        <li><b>Consulte</b> la última foto de las obras de su comunidad y la fecha del último dato.</li>
+        <li><b>Suscríbase</b> para recibir un aviso breve por WhatsApp o correo cuando haya cambios importantes.</li>
+      </ol>
+      <p class="mu">Si lo que quiere presentar es una denuncia, use el canal oficial de denuncias de la Contraloría.</p>
+    </div>
+    <div class="formularios aparece">
+      <!-- Formulario de suscripción. El <select class="obras"> lo llena landing.js; se envía a POST /suscripciones. -->
+      <h3 style="margin-top:0">Recibir avisos de una obra</h3>
+      <form id="sub">
+        <label for="s-o">Obra</label><select id="s-o" class="obras"></select>
+        <label for="s-n">Nombre (opcional)</label><input id="s-n">
+        <label for="s-c">Canal</label><select id="s-c"><option>WhatsApp</option><option>Correo</option></select>
+        <label for="s-d">Número de WhatsApp (+506) o correo</label><input id="s-d" required>
+        <p><button class="pri" type="submit">Suscribirme a avisos</button></p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<!-- Pie en azul marino y en columnas, como el del sitio de la CGR -->
+<footer class="pie">
+  <div class="pie-cols">
+    <div><p class="pie-logo">d<span>IA</span>ra</p>
+      <p>Dispositivo de IA para reconocimientos y alertas: cámaras solares de bajo costo para seguir las obras públicas día a día.</p></div>
+    <div><p class="pie-tit">En este sitio</p>
+      <p><a href="#relato">Una obra, foto a foto</a></p><p><a href="#como-funciona">Cómo funciona</a></p>
+      <p><a href="#proyectos">Las obras</a></p><p><a href="#participar">Recibir avisos</a></p></div>
+    <div><p class="pie-tit">Funcionarios</p>
+      <p>Los paneles de fiscalización y empresas necesitan el servidor y no están en esta muestra.</p><p><a href="https://github.com/Gab20031995/Proyecto_Visualizacion_dIAra_2026">Código y manual del proyecto</a></p></div>
+  </div>
+  <p class="pie-aviso">dIAra es un prototipo académico de apoyo a la fiscalización de la Contraloría General de la República; no es un sitio oficial. Que la cámara no detecte actividad no prueba que no la haya.</p>
+</footer>
+
+<!-- Ventana de detalle de obra y aviso flotante (los usa landing.js); los scripts van al final para que el HTML ya exista -->
+<div class="modal" id="modal"><div class="card" id="mbody"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="assets/js/common.js"></script>
+<script src="assets/js/landing.js"></script>
+<script src="assets/js/evolucion.js"></script>
+<script src="assets/js/relato.js"></script>
+<script src="assets/js/galeria.js"></script>
+<script>
+/* Carrusel de la portada: fotos de todas las obras en orden al azar (galeria.js). Desliza con el dedo o el trackpad
+   (scroll-snap), con las flechas o los puntos; avanza solo cada CAR_MS (2 s) y se detiene mientras el mouse o el foco
+   están encima. Con "reducir movimiento" no avanza solo. Solo la primera foto se carga de entrada (las demás, lazy). */
+(function () {
+  var CAR_MS = 2000, pista = document.getElementById("car-pista"), puntos = document.getElementById("car-puntos"), pie = document.getElementById("car-pie");
+  var quieto = matchMedia("(prefers-reduced-motion: reduce)").matches, F = [], i = 0, pausa = false, reloj = null;
+  function texto(f) { return f.obra + " · " + f.lugar + ". " + fechaLarga(f.fecha) + (f.hora ? ", " + f.hora : "") + (f.titulo ? ". " + f.titulo + "." : ".") }
+  function marcar(k) {
+    i = k; pie.textContent = texto(F[k]);
+    /* precarga la foto que viene: con 2 s por foto, la carga diferida (lazy) no alcanzaría a mostrarla a tiempo */
+    var sig = pista.children[(k + 1) % F.length]; if (sig) sig.querySelector("img").loading = "eager";
+    [].forEach.call(puntos.children, function (b, j) { b.setAttribute("aria-current", j === k ? "true" : "false") });
+  }
+  function ir(k) { k = (k + F.length) % F.length; pista.scrollTo({ left: k * pista.clientWidth, behavior: quieto ? "auto" : "smooth" }); marcar(k) }
+  function programar() { clearTimeout(reloj); if (!quieto) reloj = setTimeout(function () { if (!pausa && !document.hidden) ir(i + 1); programar() }, CAR_MS) }
+  cargarGaleria(function (fotos) {
+    if (fotos.length < 2) return;   /* sin fotos extra: queda la foto fija */
+    F = fotos.slice(0, 16);         /* tope: suficientes para variar sin cargar de más */
+    pista.innerHTML = F.map(function (f, k) {
+      return '<div class="car-foto"><img src="' + esc(f.url) + '" alt="' + esc(f.obra + ", " + fechaLarga(f.fecha)) + '"' + (k ? ' loading="lazy"' : "") + "></div>";
+    }).join("");
+    puntos.innerHTML = F.map(function (f, k) { return '<button type="button" aria-label="Foto ' + (k + 1) + " de " + F.length + '"></button>' }).join("");
+    [].forEach.call(puntos.children, function (b, k) { b.onclick = function () { ir(k); programar() } });
+    document.getElementById("car-ant").hidden = document.getElementById("car-sig").hidden = false;
+    document.getElementById("car-ant").onclick = function () { ir(i - 1); programar() };
+    document.getElementById("car-sig").onclick = function () { ir(i + 1); programar() };
+    /* al deslizar a mano, el pie y los puntos siguen a la foto visible */
+    var t; pista.addEventListener("scroll", function () { clearTimeout(t); t = setTimeout(function () { var k = Math.round(pista.scrollLeft / pista.clientWidth); if (k !== i && F[k]) marcar(k) }, 80) }, { passive: true });
+    pista.addEventListener("keydown", function (e) { if (e.key === "ArrowRight") { ir(i + 1); programar() } if (e.key === "ArrowLeft") { ir(i - 1); programar() } });
+    var fig = document.getElementById("carrusel");
+    fig.addEventListener("mouseenter", function () { pausa = true }); fig.addEventListener("mouseleave", function () { pausa = false });
+    fig.addEventListener("focusin", function () { pausa = true }); fig.addEventListener("focusout", function () { pausa = false });
+    marcar(0); programar();
+  });
+})();
+</script>
+</body>
+</html>
