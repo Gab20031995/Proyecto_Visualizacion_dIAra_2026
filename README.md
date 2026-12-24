@@ -11,6 +11,7 @@ la contratación y lo que declara la empresa constructora. Con eso responde una 
 Es un proyecto académico del curso de Visualización de Datos (ULEAD). Tres obras usan fotos reales de sus cámaras
 (Escuela Limoncito, Puente María Aguilar y Liceo Ticabán). Las demás son de ejemplo, con datos sintéticos.
 
+El panel de dIAra está disponible para su visualización en el siguiente enlace:
 https://gab20031995.github.io/Proyecto_Visualizacion_dIAra_2026/
 
 ---
